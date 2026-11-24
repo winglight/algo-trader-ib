@@ -15,7 +15,7 @@ Open-source Broker adapters: [winglight/algo-trader-broker-adapters](https://git
 
 Use the local runtime for your own trading environment and local validation. Use Cloud Strategy Studio for hosted workflow design, trial access, and future subscription features.
 
-P1/P2 source supports independent local use without Studio binding or membership. Eligible accounts receive a **14-day free membership trial on first linking, with no credits included**. Use a reviewed image containing these changes; older images may retain the former gate.
+Trading runs locally in Docker. Choose Trading and Sim, then sign in with the local account. Studio pairing is optional. Eligible accounts can claim one **14-day Studio trial with zero included credits**. Watchdog and ATI Options are distributed separately. Use release images that include standalone local access.
 
 ![ATI Local Runtime](images/screenshot_en.png)
 
@@ -36,6 +36,8 @@ Copy this line into your terminal:
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/winglight/algo-trader-ib/main/scripts/install.sh)"
 ```
+
+For source builds, follow the [Trader build guide](https://github.com/winglight/algo-trader#build-the-docker-images-from-source), then run `./setup_and_run.sh --local-images local --components trading` from the installer checkout.
 
 ### Install by operating system
 
@@ -149,6 +151,12 @@ installation can proceed. A rejected or unavailable check preserves the
 running services and files. No automatic rollback or position liquidation is
 performed. Image/version compatibility remains part of release validation.
 
+Use `ATI_UPDATE_IMAGE_TAG=<image-version>` to pin the update and
+`ATI_PUBLIC_ARCHIVE_URL` to select the matching installer archive. Match the
+image tag, digest, and schema against the release notes. Preserve the current
+data and update backup before reverting. Verify any database restoration in a
+separate MariaDB instance with the matching software version first.
+
 Unattended updates additionally require `--non-interactive` and
 `ATI_ALLOW_UPDATE=1`. The installer also checks for `unzip` and, when it is
 missing, installs it through the available `apt-get`, `dnf`, `yum`, or `apk`
@@ -181,7 +189,7 @@ The public source code, capability boundaries, and development documentation for
 ProjectX is a built-in controlled profile in the
 [ATI Local Runtime source repository](https://github.com/winglight/algo-trader), not a separately installed adapter package.
 
-Installed profiles are shown in the top bar. Adapter changes use the backend gate and confirmation flow. Only the watchdog container mounts the host Docker socket; application containers do not mount it.
+Choose the initial Adapter profile during installation. The standalone distribution leaves Web-based profile switching and automated IB Gateway recovery to deployments with separately managed operations.
 
 Non-interactive installation generates service passwords automatically. Broker
 adapter secrets must be supplied through files with mode `0600` or `0400`.
@@ -244,18 +252,13 @@ Replace the example URL with the ProjectX API endpoint authorized for your accou
 
 ```bash
 docker compose ps
-curl -X POST http://127.0.0.1:8110/watchdog/actions/services/api/restart \
-  -H 'Content-Type: application/json' \
-  -d '{"reason":"operator_restart","source":"operator"}'
+docker compose logs --tail=100 backend
 ```
 
-The installer may use Compose for initial stack creation. After startup,
-backend, Broker Runner, business-service, and frontend lifecycle actions must go
-through watchdog HTTP actions. `SERVICE_WATCHDOG_PORT` defaults to loopback port
-`8110`; it is a local operations control plane, not a public business endpoint.
-`FRONTEND_PORT` defaults to `5173`. Installer overrides for ports, network,
-container prefix, and IB Gateway name are persisted to `.env` so later recreates
-remain isolated.
+Pause strategies and reconcile orders and positions before restarting an application
+service with `docker compose restart backend`. Manage IB Gateway Paper from the
+`ib` profile under `middle/`. Use `docker compose stop` for a routine shutdown and
+preserve your data volumes. The web console defaults to `127.0.0.1:5173`.
 
 Middleware is managed under `middle/`:
 
@@ -276,7 +279,7 @@ creates a new installation fingerprint; link Studio again only if you want its i
 ## Security Boundary
 
 - Public images default to the `latest` tag; set `ATI_IMAGE_TAG` in `.env` when you intentionally pin a specific release.
-- The frontend `127.0.0.1:5173` and local watchdog management port `127.0.0.1:8110` are published by default; watchdog must never bind to a public interface.
+- The frontend is published on `127.0.0.1:5173`; backend and database ports stay on the Docker network.
 - Redis, MariaDB, and backend API service ports are not published by default.
 - Cloud platform, Cloud Studio, Agents, AI Model Ops, and News services are not started by default.
 - The public installer installs the Screeners container, enables it for local
@@ -284,7 +287,7 @@ creates a new installation fingerprint; link Studio again only if you want its i
   preserves a non-empty `SCREENERS_GATEWAY_SHARED_SECRET` in
   `config/screeners_service.env`. Backend and Screeners read the flag and secret
   from that single service env file.
-- Application containers do not mount the Docker socket by default. The Docker socket is mounted only into the watchdog container, which restarts configured application containers and controls `ib-gateway` when `ib` mode is selected.
+- Manage services with Docker Compose. Application containers do not mount the host Docker socket.
 - P1/P2 source keeps local capabilities independent of Studio binding, membership expiry and connectivity; local authentication, permissions and native Risk controls remain required.
 - Do not commit `.env`, `middle/.env`, `data/`, or `logs/`.
 
@@ -335,7 +338,7 @@ agree that:
    market-data licenses, and policies of Interactive Brokers, Alpaca, and other
    third parties. This project does not control their availability or behavior.
 5. Copying, modification, and distribution of source code remain subject to the
-   repository's open-source license. Cloud services, membership features,
+   license accompanying each released component. Cloud services, membership features,
    images, or other product capabilities may be subject to separate product and
    subscription terms published with those services.
 6. If you do not agree to these terms, do not download, install, access, or use

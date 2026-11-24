@@ -27,9 +27,8 @@ Local Trading works without Studio binding or membership. Eligible accounts rece
 | `local-runtime:prepare` | Native `LOCAL_USER` package import and handled Audit group acknowledgement; no deployment start / 导入自建策略、标记已处理的 Audit 分组 Done，不启动部署 |
 | `local-runtime:execute` | Explicit native deployment start/stop / 启停指定部署 |
 | `local-runtime:admin` | Existing guarded broker-configuration tools / 原有受控执行连接配置 |
-| `local-options:*` | Existing Options capability groups, selected separately / 单独选择的原有期权权限 |
 
-Start with **connect + read + research**. All optional permissions are unchecked on consent. A wider client request or a later catalog change never expands an existing grant. Runtime and legacy Options tokens have different audiences; a token cannot be reused across endpoints or general REST APIs. Legacy `/options-api/v1/mcp` remains supported.
+Start with **connect + read + research**. All optional permissions are unchecked on consent. A wider client request or a later catalog change never expands an existing grant. Local MCP tokens are scoped to the configured endpoint and cannot be reused as general REST API tokens.
 
 建议先只选连接、读取和研究。可选权限默认不勾选；客户端请求更多权限、目录更新或刷新 token 都不会自动扩大已有授权。普通策略研究权限不能执行交易或切换执行连接。原有期权工具的权限组仍独立校验，旧入口继续兼容。
 

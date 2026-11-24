@@ -11,8 +11,6 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    ports:
-      - 6379:6379
     command: >
       sh -c 'redis-server
       --save 20 1
@@ -32,8 +30,6 @@ services:
   mariadb:
     image: mariadb:11.4
     restart: unless-stopped
-    ports:
-      - 3306:3306
     environment:
       - TZ=UTC
       - MYSQL_ROOT_PASSWORD=${MARIADB_PASSWORD}

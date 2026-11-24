@@ -57,6 +57,7 @@ STUDIO_CONNECT="${ATI_STUDIO_CONNECT:-auto}"
 NON_INTERACTIVE=0
 DRY_RUN=0
 UPDATE_MODE=0
+LOCAL_IMAGE_TAG=""
 ENABLED_ADAPTERS=""
 INITIAL_ADAPTER=""
 ALPACA_DATA_FEED=""
@@ -93,6 +94,7 @@ Usage: setup_and_run.sh [options]
   --no-studio-connect              Skip connector changes; retain any installed connector.
   --non-interactive
   --update
+  --local-images TAG                Use Trader images built with Docker Bake.
   --enabled-adapters sim[,ibkr_paper][,alpaca_paper][,ccxt_crypto][,projectx_topstep]
   --initial-adapter sim|ibkr_paper|alpaca_paper|ccxt_crypto|projectx_topstep
   --alpaca-data-feed iex|sip
@@ -126,6 +128,7 @@ while [ "$#" -gt 0 ]; do
     --no-studio-connect) STUDIO_CONNECT=0; shift ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
     --update) UPDATE_MODE=1; shift ;;
+    --local-images) [ "$#" -ge 2 ] && [ -n "$2" ] || { echo "Missing image tag for $1" >&2; exit 2; }; LOCAL_IMAGE_TAG="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --enabled-adapters) [ "$#" -ge 2 ] || { echo "Missing value for $1" >&2; exit 2; }; ENABLED_ADAPTERS="$2"; shift 2 ;;
     --initial-adapter) [ "$#" -ge 2 ] || { echo "Missing value for $1" >&2; exit 2; }; INITIAL_ADAPTER="$2"; shift 2 ;;
@@ -155,6 +158,10 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+if [ -n "$LOCAL_IMAGE_TAG" ] && { [ "$LOCAL_IMAGE_TAG" = latest ] || ! [[ "$LOCAL_IMAGE_TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; }; then
+  echo "--local-images requires a valid, non-latest image tag." >&2
+  exit 2
+fi
 case "$STUDIO_CONNECT" in auto|0|1) ;; *) echo "Invalid ATI_STUDIO_CONNECT; use auto, 0 or 1." >&2; exit 2 ;; esac
 
 has_cmd() { command -v "$1" >/dev/null 2>&1; }
@@ -636,21 +643,33 @@ open_browser() {
   fi
 }
 
+TRADER_IMAGE_SERVICES=(
+  backend
+  account-service
+  orders-service
+  market-data-service
+  risk-service
+  strategy-spec-service
+  audit-service
+  screeners-service
+  frontend
+  broker-runner-service
+)
+
 pull_application_images() {
-  local services=(
-    backend
-    account-service
-    orders-service
-    market-data-service
-    risk-service
-    strategy-spec-service
-    audit-service
-    screeners-service
-    service-watchdog
-    frontend
-  )
-  services+=(broker-runner-service)
-  (cd "$ROOT_DIR" && retry_image_transfer docker compose -f docker-compose.yml pull "${services[@]}")
+  (cd "$ROOT_DIR" && retry_image_transfer docker compose -f docker-compose.yml pull "${TRADER_IMAGE_SERVICES[@]}")
+}
+
+require_local_application_images() {
+  local service local_image
+  for service in "${TRADER_IMAGE_SERVICES[@]}"; do
+    local_image="ghcr.io/winglight/algo-trader/${service}:${LOCAL_IMAGE_TAG}"
+    if [ "$service" = frontend ]; then local_image="$1"; fi
+    if ! docker image inspect "$local_image" >/dev/null; then
+      echo "Required local Trader image is missing: $local_image" >&2
+      return 1
+    fi
+  done
 }
 
 backup_database_for_update() {
@@ -943,7 +962,9 @@ chmod 600 "$ROOT_CANDIDATE" "$MIDDLE_CANDIDATE" "$SCREENERS_CANDIDATE"
 cp "$ROOT_BASE" "$ROOT_CANDIDATE"
 cp "$MIDDLE_BASE" "$MIDDLE_CANDIDATE"
 cp "$SCREENERS_BASE" "$SCREENERS_CANDIDATE"
-if [ "$UPDATE_MODE" = "1" ]; then
+if [ -n "$LOCAL_IMAGE_TAG" ]; then
+  env_set "$ROOT_CANDIDATE" ATI_IMAGE_TAG "$LOCAL_IMAGE_TAG"
+elif [ "$UPDATE_MODE" = "1" ]; then
   env_set "$ROOT_CANDIDATE" ATI_IMAGE_TAG "${ATI_UPDATE_IMAGE_TAG:-latest}"
 fi
 cleanup_candidates() {
@@ -960,8 +981,6 @@ cleanup_candidates() {
 
 JWT_SECRET="$(read_env_value "$ROOT_CANDIDATE" JWT_SECRET)"
 if placeholder_or_empty "$JWT_SECRET"; then JWT_SECRET="$(generate_secret)"; fi
-WATCHDOG_MAINTENANCE_TOKEN="$(read_env_value "$ROOT_CANDIDATE" SERVICE_WATCHDOG_MAINTENANCE_TOKEN)"
-if placeholder_or_empty "$WATCHDOG_MAINTENANCE_TOKEN"; then WATCHDOG_MAINTENANCE_TOKEN="$(generate_secret)"; fi
 BROKER_ADMIN_TOKEN="$(read_env_value "$ROOT_CANDIDATE" BROKER_RUNNER_ADMIN_TOKEN)"
 if placeholder_or_empty "$BROKER_ADMIN_TOKEN"; then BROKER_ADMIN_TOKEN="$(generate_secret)"; fi
 SCREENERS_GATEWAY_SHARED_SECRET="$(read_env_value "$SCREENERS_CANDIDATE" SCREENERS_GATEWAY_SHARED_SECRET)"
@@ -987,17 +1006,7 @@ env_set_quoted "$ROOT_CANDIDATE" BACKTEST_MARIADB_URL "mariadb://algo_trader_bac
 env_set_quoted "$ROOT_CANDIDATE" ADMIN_USERNAME "$CURRENT_ADMIN_USERNAME"
 env_set_quoted "$ROOT_CANDIDATE" ADMIN_PASSWORD "$ADMIN_PASSWORD"
 env_set_quoted "$ROOT_CANDIDATE" JWT_SECRET "$JWT_SECRET"
-env_set_quoted "$ROOT_CANDIDATE" SERVICE_WATCHDOG_MAINTENANCE_TOKEN "$WATCHDOG_MAINTENANCE_TOKEN"
 env_set_quoted "$ROOT_CANDIDATE" BROKER_RUNNER_ADMIN_TOKEN "$BROKER_ADMIN_TOKEN"
-if [ "$UPDATE_MODE" = "1" ]; then
-  # A legacy Orders schema can make the new Orders image exit before the
-  # watchdog performs its maintenance preflight. Enable the deliberately
-  # narrow offline recovery path for updates; it still requires the complete
-  # legacy schema, zero active orders, and all other trading-safety checks.
-  env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_PHASE1_OFFLINE_ORDERS_PREFLIGHT 1
-else
-  env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_PHASE1_OFFLINE_ORDERS_PREFLIGHT 0
-fi
 env_set "$ROOT_CANDIDATE" ALLOW_ANONYMOUS_ACCESS false
 env_set "$ROOT_CANDIDATE" VITE_ALLOW_ANONYMOUS_ACCESS false
 env_set "$ROOT_CANDIDATE" ATI_NETWORK_NAME "${ATI_NETWORK_NAME:-$(read_env_value "$ROOT_CANDIDATE" ATI_NETWORK_NAME)}"
@@ -1006,7 +1015,6 @@ env_set "$ROOT_CANDIDATE" FRONTEND_PORT "${FRONTEND_PORT:-$(read_env_value "$ROO
 if [ -z "$APP_URL" ]; then
   APP_URL="http://127.0.0.1:$(read_env_value "$ROOT_CANDIDATE" FRONTEND_PORT)"
 fi
-env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_PORT "${SERVICE_WATCHDOG_PORT:-$(read_env_value "$ROOT_CANDIDATE" SERVICE_WATCHDOG_PORT)}"
 env_set "$ROOT_CANDIDATE" ATI_IB_GATEWAY_CONTAINER_NAME "${ATI_IB_GATEWAY_CONTAINER_NAME:-$(read_env_value "$ROOT_CANDIDATE" ATI_IB_GATEWAY_CONTAINER_NAME)}"
 if [ -n "${COMPOSE_PROJECT_NAME:-}" ]; then env_set "$ROOT_CANDIDATE" COMPOSE_PROJECT_NAME "$COMPOSE_PROJECT_NAME"; fi
 for key in ATI_NETWORK_NAME ATI_IB_GATEWAY_CONTAINER_NAME; do
@@ -1023,10 +1031,10 @@ env_set "$ROOT_CANDIDATE" BROKER_RUNNER_DEFAULT_ADAPTER_ID "$INITIAL_ADAPTER"
 env_set "$ROOT_CANDIDATE" BROKER_RUNNER_ACTIVE_ADAPTER_REDIS_KEY broker_runner:active_adapter_id
 env_set "$ROOT_CANDIDATE" BROKER_RUNNER_IBKR_PAPER_PROVIDER "$(contains_profile "$ENABLED_ADAPTERS" ibkr_paper && echo package || echo core)"
 env_set "$ROOT_CANDIDATE" BROKER_RUNNER_PLUGIN_PATH /app/data/broker-plugins
-env_set "$ROOT_CANDIDATE" BROKER_ADAPTER_SWITCH_ENABLED true
+env_set "$ROOT_CANDIDATE" BROKER_ADAPTER_SWITCH_ENABLED false
 env_set "$ROOT_CANDIDATE" BROKER_ADAPTER_SWITCH_GATE_ENABLED true
 env_set "$ROOT_CANDIDATE" BROKER_ADAPTER_SWITCH_POSITION_OVERRIDE_ENABLED false
-env_set "$ROOT_CANDIDATE" VITE_BROKER_ADAPTER_SWITCH_UI_ENABLED true
+env_set "$ROOT_CANDIDATE" VITE_BROKER_ADAPTER_SWITCH_UI_ENABLED false
 if contains_profile "$ENABLED_ADAPTERS" alpaca_paper || contains_profile "$ENABLED_ADAPTERS" ccxt_crypto || contains_profile "$ENABLED_ADAPTERS" projectx_topstep; then
   env_set "$ROOT_CANDIDATE" BROKER_ASSET_CAPABILITY_GATE_ENABLED true
 else
@@ -1084,16 +1092,14 @@ env_set "$ROOT_CANDIDATE" BROKER_RUNNER_IB_GATEWAY_HOST ib-gateway
 env_set "$ROOT_CANDIDATE" BROKER_RUNNER_IB_GATEWAY_PORT 4004
 env_set "$ROOT_CANDIDATE" BROKER_RUNNER_IB_CLIENT_ID 40
 env_set "$ROOT_CANDIDATE" BROKER_RUNNER_IB_READ_ONLY false
-env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_IB_GATEWAY_ENABLED "$(contains_profile "$ENABLED_ADAPTERS" ibkr_paper && echo 1 || echo 0)"
-env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_IB_GATEWAY_CONTAINER "$(read_env_value "$ROOT_CANDIDATE" ATI_IB_GATEWAY_CONTAINER_NAME)"
-env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_IB_GATEWAY_DOCKER_HOST unix:///var/run/docker.sock
-env_set "$ROOT_CANDIDATE" MARKET_DATA_IB_RESTART_URL "$(contains_profile "$ENABLED_ADAPTERS" ibkr_paper && echo http://service-watchdog:8110/watchdog/actions/ib-gateway/restart || true)"
+env_set "$ROOT_CANDIDATE" MARKET_DATA_IB_RESTART_URL ""
 env_set "$ROOT_CANDIDATE" BROKER_RUNNER_URL http://broker-runner-service:8115
 env_set "$ROOT_CANDIDATE" ACCOUNT_BROKER_RUNNER_URL http://broker-runner-service:8115
 env_set "$ROOT_CANDIDATE" ORDERS_BROKER_RUNNER_URL http://broker-runner-service:8115
 env_set "$ROOT_CANDIDATE" MARKET_DATA_BROKER_RUNNER_URL http://broker-runner-service:8115
-env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_URL http://service-watchdog:8110
-env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_ENABLED 1
+env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_URL ""
+env_set "$ROOT_CANDIDATE" SERVICE_WATCHDOG_ENABLED 0
+env_set "$ROOT_CANDIDATE" BACKEND_WATCHDOG_ENABLED 0
 env_set "$ROOT_CANDIDATE" APP_DOCS_URL ""
 env_set "$ROOT_CANDIDATE" APP_REDOC_URL ""
 env_set "$ROOT_CANDIDATE" APP_OPENAPI_URL ""
@@ -1106,13 +1112,17 @@ validate_public_image_reference "$broker_runner_image" broker-runner-service
 validate_public_image_reference "$frontend_image" frontend
 env_set "$ROOT_CANDIDATE" BROKER_RUNNER_IMAGE "$broker_runner_image"
 env_set "$ROOT_CANDIDATE" FRONTEND_IMAGE "$frontend_image"
-echo "Pulling the official Backend image: ${backend_image}"
-retry_image_transfer docker pull "$backend_image"
+if [ -n "$LOCAL_IMAGE_TAG" ]; then
+  require_local_application_images "$frontend_image"
+else
+  echo "Pulling the official Backend image: ${backend_image}"
+  retry_image_transfer docker pull "$backend_image"
+  echo "Pulling the official Broker Runner base image: ${broker_runner_image}"
+  retry_image_transfer docker pull "$broker_runner_image"
+fi
 backend_app_version="$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$backend_image" | awk -F= '$1 == "APP_VERSION" { sub(/^[^=]*=/, ""); print; exit }')"
 [ -n "$backend_app_version" ] || { echo "Backend image does not declare APP_VERSION: ${backend_image}" >&2; exit 1; }
 env_set "$ROOT_CANDIDATE" APP_VERSION "$backend_app_version"
-echo "Pulling the official Broker Runner base image: ${broker_runner_image}"
-retry_image_transfer docker pull "$broker_runner_image"
 prepare_selected_adapter_plugins "$broker_runner_image"
 validate_candidates "$ROOT_CANDIDATE" "$MIDDLE_CANDIDATE" "$broker_runner_image" "$PREPARED_PLUGIN_DIR"
 
@@ -1135,6 +1145,7 @@ ensure_shared_network "$(read_env_value "$ROOT_CANDIDATE" ATI_NETWORK_NAME)"
 ATI_AGENT_BRIDGE_VOLUME="$(python3 "$ROOT_DIR/scripts/agent_installation.py" bridge-volume --root "$ROOT_DIR")"
 export ATI_AGENT_BRIDGE_VOLUME
 env_set "$ROOT_CANDIDATE" ATI_AGENT_BRIDGE_VOLUME "$ATI_AGENT_BRIDGE_VOLUME"
+env_set_quoted "$ROOT_CANDIDATE" ATI_ENVIRONMENT_DIR "$ATI_ENVIRONMENT_DIR"
 if [ "$UPDATE_MODE" = "1" ]; then
   bash "${ROOT_DIR}/scripts/options_upgrade_guard.sh" "$ROOT_DIR" "${ROOT_DIR}/algo_trader.sql"
 fi
@@ -1198,11 +1209,13 @@ docker compose -f "${ROOT_DIR}/docker-compose.yml" run --rm --no-deps \
   broker-runner-service python scripts/adapters/bootstrap_broker_profiles.py \
   --enabled-adapters "$ENABLED_ADAPTERS" --app-version "$backend_app_version"
 
-pull_application_images
+if [ -z "$LOCAL_IMAGE_TAG" ]; then
+  pull_application_images
+fi
 if [ "$UPDATE_MODE" = "1" ]; then
-  (cd "$ROOT_DIR" && docker compose -f docker-compose.yml up -d --force-recreate)
+  (cd "$ROOT_DIR" && docker compose -f docker-compose.yml up -d --wait --wait-timeout 120 --force-recreate)
 else
-  (cd "$ROOT_DIR" && docker compose -f docker-compose.yml up -d)
+  (cd "$ROOT_DIR" && docker compose -f docker-compose.yml up -d --wait --wait-timeout 120)
 fi
 
 validate_active_adapter_contract() {
@@ -1238,7 +1251,11 @@ fi
 ati_install_studio_connectors "$ROOT_DIR" "$COMPONENTS" "$STUDIO_CONNECT"
 install_selected_agent
 
-if wait_for_http "$APP_URL" 90; then open_browser; fi
+if ! wait_for_http "$APP_URL" 90; then
+  echo "Trading containers started, but the local console did not respond at $APP_URL." >&2
+  exit 1
+fi
+open_browser
 echo "Done. Open ${APP_URL} and log in with:"
 echo "  username: ${CURRENT_ADMIN_USERNAME}"
 echo "  password: see ADMIN_PASSWORD in ${ROOT_DIR}/.env"

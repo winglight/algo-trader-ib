@@ -39,7 +39,7 @@ class ScreenersPublicServiceTests(unittest.TestCase):
         compose_path = ROOT / "docker-compose.yml"
         content = compose_path.read_text(encoding="utf-8")
         screeners = content.split("  screeners-service:\n", 1)[1].split(
-            "  service-watchdog:\n", 1
+            "  frontend:\n", 1
         )[0]
         services = yaml.safe_load(content)["services"]
 
@@ -72,8 +72,8 @@ class ScreenersPublicServiceTests(unittest.TestCase):
 
     def test_installer_pulls_screeners_image(self) -> None:
         content = (ROOT / "setup_and_run.sh").read_text(encoding="utf-8")
-        self.assertIn("    screeners-service\n", content)
-        self.assertIn("    audit-service\n", content)
+        self.assertIn("  screeners-service\n", content)
+        self.assertIn("  audit-service\n", content)
 
     def test_installer_downloads_the_latest_adapter_main_source(self) -> None:
         content = (ROOT / "setup_and_run.sh").read_text(encoding="utf-8")
@@ -121,12 +121,8 @@ class ScreenersPublicServiceTests(unittest.TestCase):
             content,
         )
 
-    def test_watchdog_and_database_include_screeners(self) -> None:
-        watchdog = (ROOT / "config/service_watchdog_public.env.example").read_text(
-            encoding="utf-8"
-        )
+    def test_database_includes_screeners(self) -> None:
         schema = (ROOT / "algo_trader.sql").read_text(encoding="utf-8")
-        self.assertIn("screeners|http://screeners-service:8116/healthz", watchdog)
         self.assertIn("CREATE TABLE IF NOT EXISTS screeners_definitions", schema)
         self.assertIn("CREATE TABLE IF NOT EXISTS screeners_runtime_state", schema)
 

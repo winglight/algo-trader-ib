@@ -13,7 +13,7 @@ ATI Local Runtime 是 ATI交易系统 的本地运行版。它把交易工作台
 
 本地版用于运行和验证自己的交易环境；云端 Studio 用于托管式 workflow 设计、云端试用和后续订阅能力。
 
-P1/P2 源码支持本地独立使用，无需绑定 Studio 或购买会员；符合条件的账户首次绑定可获 **14 天免费会员试用，不附赠 credits**。需使用包含这些改动的已审查镜像，旧镜像可能仍有原门禁。
+交易端通过 Docker 在本机运行。首次体验选择「交易端」与 Sim，使用本机账号即可登录。Studio 连接可选，符合条件的账户可获一次 **14 天 Studio 试用，包含 0 credits**。首发安装范围不含 watchdog 或 ATI Options。请使用包含本地独立使用改造的发行镜像。
 
 ![ATI Local Runtime](images/screenshot.png)
 
@@ -22,7 +22,7 @@ P1/P2 源码支持本地独立使用，无需绑定 Studio 或购买会员；符
 - 本地交易工作台：浏览器访问 `http://127.0.0.1:5173`。
 - Broker adapter 支持 `sim`、`ibkr_paper`、`alpaca_paper`、统一承载受控 OKX Demo Spot 与 USDT 永续的 `ccxt_crypto`，以及内置受控 `projectx_topstep`；`sim` 始终安装，可同时启用多个 profile。
 - 核心服务完整运行：API、account、orders、market data、risk、audit、screeners、strategy spec。
-- 数据持久化：`.env`、`middle/.env`、`data/`、`logs/` 都保留在本机；其中云端绑定状态与本机安装身份保存在 `data/license/`，更新镜像、重建容器或清理日志都不会要求重新绑定。
+- 数据持久化：`.env`、`middle/.env`、`data/`、`logs/` 都保留在本机；其中云端连接状态与本机安装身份保存在 Redis 持久卷，更新镜像、重建容器或清理日志都不会要求重新绑定。
 - 默认关闭后端 docs/redoc/openapi，默认不暴露后端、Redis、MariaDB 到宿主机公网端口。
 
 ![PnL Calendar](images/pnl-calendar.png)
@@ -34,6 +34,8 @@ P1/P2 源码支持本地独立使用，无需绑定 Studio 或购买会员；符
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/winglight/algo-trader-ib/main/scripts/install.sh)"
 ```
+
+源码构建请按 [Trader 源码说明](https://github.com/winglight/algo-trader/blob/main/README.zh-CN.md) 构建镜像，并从安装器检出目录执行 `./setup_and_run.sh --local-images local --components trading`。
 
 ### 按系统安装
 
@@ -125,6 +127,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/winglight/algo-trader-ib
 进程确认新开仓已暂停，并取得新鲜完整的 Account 对账证据。拒绝或无法读取时保留
 现有服务和文件，不自动回滚或清仓；镜像与版本兼容仍按发布验收检查。
 
+使用 `ATI_UPDATE_IMAGE_TAG=<镜像版本>` 固定更新目标，并用 `ATI_PUBLIC_ARCHIVE_URL` 选择对应安装器版本的 ZIP。用发行说明核对镜像 tag、digest 和 schema 兼容性。尝试回退前先保存当前数据和更新备份；需要导入备份时，先在独立 MariaDB 恢复并验证，再按对应版本说明处理原环境。
+
 无人值守更新必须同时传入 `--non-interactive` 并设置 `ATI_ALLOW_UPDATE=1`。安装器也会
 检测 `unzip`；缺失时使用系统可用的 `apt-get`、`dnf`、`yum` 或 `apk` 自动安装
 （非 root 用户需要 `sudo`）。
@@ -149,7 +153,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/winglight/algo-trader-ib
 [Broker adapters 仓库](https://github.com/winglight/algo-trader-broker-adapters)。
 ProjectX 是 [ATI Local Runtime 主源码仓库](https://github.com/winglight/algo-trader)中的内置受控 profile，不是需要从 adapter 仓库另行安装的独立 package。
 
-安装完成后可在顶部栏查看已安装 profile。切换动作受后端 gate 和确认流程控制。只有 watchdog 容器挂载宿主机 Docker socket，其他业务容器默认不挂载。
+安装时选择初始 Adapter profile。独立发行版通过安装器配置 profile，页面热切换和 IB Gateway 自动恢复需要单独的运维能力。
 
 自动化安装会自动生成基础服务密码。券商 adapter 的 secret 必须通过权限为 `0600`
 或 `0400` 的文件传入；基础服务密码文件参数仍可用于显式覆盖，例如：
@@ -210,15 +214,12 @@ ProjectX provider 只读模式必须使用权限受控的 credential 文件。AP
 
 ```bash
 docker compose ps
-curl -X POST http://127.0.0.1:8110/watchdog/actions/services/api/restart \
-  -H 'Content-Type: application/json' \
-  -d '{"reason":"operator_restart","source":"operator"}'
+docker compose logs --tail=100 backend
 ```
 
-installer 首次整体创建可调用 Compose；运行后 backend、Broker Runner、业务服务和 frontend 的启停/重启
-必须通过 watchdog action。`SERVICE_WATCHDOG_PORT` 默认在 loopback 发布为 `8110`，用于本机运维控制面，
-不是业务或公网端口。`FRONTEND_PORT` 默认 `5173`；若安装时覆盖端口、network、container prefix 或 IB
-Gateway 名称，installer 会把这些隔离参数持久化到 `.env`，后续 recreate 不会漂移回默认栈。
+先暂停策略并核对订单和仓位，再使用 `docker compose restart backend` 重启单个服务。
+IB Gateway Paper 的状态由安装目录下 `middle/` 中的 `ib` profile 管理。
+切勿使用 `down -v` 做日常停机。默认 Web 端口为 `127.0.0.1:5173`。
 
 中间件在 `middle/` 下单独管理：
 
@@ -237,13 +238,13 @@ installer 更新时会沿用当前 Redis 容器实际挂载的卷；不要执行
 ## 安全边界
 
 - 默认使用 `latest` 公开镜像；如需固定到特定版本，可在 `.env` 中设置 `ATI_IMAGE_TAG`。
-- 默认发布前端 `127.0.0.1:5173` 和本机 watchdog 管理端口 `127.0.0.1:8110`；watchdog 不得绑定公网地址。
+- 前端仅发布到 `127.0.0.1:5173`；后端和数据库留在 Docker 网络。
 - 默认不发布 Redis、MariaDB、后端 API 服务端口。
 - 默认不启用云平台、云端 Studio、Agents、AI Model Ops 或 News 服务。
 - public 安装器会安装 Screeners 容器，按本地管理员权限启用该功能，
   并在 `config/screeners_service.env` 中自动生成或保留非空的
   `SCREENERS_GATEWAY_SHARED_SECRET`。backend 和 Screeners 都从这一份服务配置读取开关和密钥。
-- 默认不把 Docker socket 挂载给业务容器；Docker socket 只挂载给 watchdog 容器，用于按配置重启业务容器，并在 `ib` 模式下控制 `ib-gateway`。
+- 业务容器通过 Docker Compose 管理，均不挂载宿主机 Docker socket。
 - P1/P2 源码的本地能力不受 Studio 绑定、会员到期或断网限制；本地账户认证、权限和原生风控仍保留。
 - `.env`、`middle/.env`、`data/`、`logs/` 不应提交到公开仓库。
 

@@ -108,7 +108,9 @@ def test_explicit_trading_installer_enables_grant_for_existing_identity(tmp_path
 
 def test_trade_success_instructions_are_preserved():
     text=(ROOT/'setup_and_run.sh').read_text()
-    assert 'if wait_for_http "$APP_URL" 90; then open_browser; fi' in text
+    assert 'if ! wait_for_http "$APP_URL" 90; then' in text
+    assert 'the local console did not respond' in text
+    assert text.index('open_browser\necho "Done.') > text.index('if ! wait_for_http')
     assert 'password: see ADMIN_PASSWORD' in text
     assert 'echo "  password: ${' not in text
 

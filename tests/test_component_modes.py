@@ -23,6 +23,22 @@ def test_plan_before_any_configuration_or_docker(tmp_path, previous, requested, 
     assert not (root/'.env').exists()
     assert not (root/'.research.env').exists()
 
+@pytest.mark.parametrize("tag, accepted", [("local", True), ("latest", False), ("other/image", False)])
+def test_source_build_image_tag_is_validated_before_install(tag, accepted):
+    result = subprocess.run(
+        ["bash", str(ROOT / "setup_and_run.sh"), "--components", "trading",
+         "--non-interactive", "--no-studio-connect", "--dry-run", "--local-images", tag],
+        text=True, capture_output=True, timeout=15,
+    )
+
+    if accepted:
+        assert result.returncode == 0, result.stderr
+        assert "no configuration, credentials, image downloads or containers changed" in result.stdout
+    else:
+        assert result.returncode == 2
+        assert "requires a valid, non-latest image tag" in result.stderr
+
+
 @pytest.mark.parametrize('recorded', ['research','trading','all'])
 def test_metadata_and_union_preserve_existing_components(tmp_path, recorded):
     result=sh(f'source "{ROOT}/scripts/component_modes.sh"; ati_record_component "$TARGET" research "$OLD"; ati_detect_components "$TARGET"',{'TARGET':str(tmp_path),'OLD':recorded})
