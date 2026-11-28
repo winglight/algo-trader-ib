@@ -1,0 +1,217 @@
+ATI Source Available License 1.0
+Version 1.0, 2026-11-28
+SPDX-License-Identifier: LicenseRef-ATI-Source-Available-1.0
+
+This is a source-available license with commercial-use restrictions. It is
+not an OSI-approved open source license.
+
+1. Scope and definitions
+
+"Software" means the source code, executable code and accompanying materials
+that a copyright holder expressly offers under this license. Separately
+licensed components are excluded from this definition to the extent of their
+separate licenses.
+
+"Licensor" means each copyright holder that offers its portions of the
+Software under this license. Each Licensor grants rights only to material for
+which it has authority to grant them. Copyright ownership remains with the
+respective copyright holders.
+
+"You" means the individual or legal entity exercising rights under this
+license. An individual acting for an employer, institution, business or other
+organization is acting on behalf of that organization for that use.
+
+"Personal Use" means use by an individual for that individual's own learning,
+study, experimentation, modification, research, and trading with that
+individual's own funds in that individual's own accounts. Profits, investment
+income, trading frequency, and automated execution do not by themselves make
+such Personal Use subject to a license fee. Use on behalf of an organization,
+or management of other persons' money or accounts, is not Personal Use.
+
+2. Personal use and technical evaluation
+
+Subject to these terms, each Licensor grants You a worldwide, non-exclusive,
+royalty-free copyright license to obtain, inspect, copy, run, modify, and
+prepare derivative works of its portions of the Software for Personal Use.
+You may run the Software on equipment or infrastructure You control for that
+use; renting personal computing infrastructure does not by itself make that
+use a hosted service for others.
+
+You may also copy, run, and modify the Software solely for a non-production
+technical evaluation of its compatibility, security, or suitability for a
+separate commercial authorization. This limited evaluation permission does
+not cover institutional strategy research, backtesting, optimization, or
+trading for production use, even when simulated orders or paper accounts are
+used. It does not authorize services for other persons.
+
+An individual may retain profits from trading that qualifies as Personal
+Use. No revenue share, royalty, registration for a hosted ATI account, Studio
+membership, telemetry, or continuing network connection to ATI is required
+by this license for the permitted use of a copy already obtained. Actual
+software features and third-party connections remain subject to their
+technical requirements and separate applicable terms.
+
+Distribution is permitted only under Section 4. No right to an otherwise
+restricted activity is created by changing the Software, its name, or the
+way it is deployed.
+
+3. Uses requiring separate commercial authorization
+
+This license does not authorize the following activities. They require a
+separate written license from a party entitled to grant the relevant rights:
+
+(a) institutional or organizational production research, production
+    operations, proprietary trading, or other use on behalf of a business,
+    institution, employer, fund, trading firm, or organization, other than
+    the limited technical evaluation expressly permitted by Section 2;
+(b) using the Software to manage, trade, or operate accounts or funds for
+    customers or other third parties;
+(c) operating or offering a hosted, managed, or software-as-a-service version
+    of the Software for other persons, whether or not a separate fee is
+    charged for access;
+(d) offering the Software as a white-label product or service for third
+    parties, or commercially embedding it in another product or service; or
+(e) selling, renting, commercially licensing, or otherwise commercially
+    redistributing the Software or a product containing its covered code.
+
+An individual's employer or profession does not alone determine the status
+of a separate Personal Use. The actual capacity in which the Software is
+used, and the funds, accounts, operations, or services it supports, determine
+whether that use is permitted.
+
+ATI Strategy Studio subscriptions, credits, support purchases, and access to
+official binaries do not, by themselves, grant any of the rights in this
+section. A commercial authorization covers only the parties, components,
+activities, and terms it expressly identifies.
+
+4. Noncommercial sharing
+
+You may share unmodified or modified copies of the Software, in source or
+executable form, without charging for those copies or incorporating them in
+a commercial offering. This includes publishing a source-code fork for
+noncommercial collaboration. Such sharing must satisfy all of the following:
+
+(a) include this complete license and preserve applicable copyright,
+    attribution, and third-party license notices;
+(b) state that Your version is modified, if applicable, without implying
+    that it is an official ATI release or is endorsed by a Licensor;
+(c) keep the Licensor's covered code subject to this license and do not
+    represent that recipients receive broader permissions for that code;
+    and
+(d) do not bundle the sharing with an activity restricted by Section 3.
+
+Recipients receive their permissions for the Licensor's covered code
+directly under this license. You may choose terms for independently owned
+additions only to the extent those terms neither replace this license for
+covered code nor authorize a restricted use of that code. Sharing downloads
+or a source-code fork as permitted here is distinct from operating the
+Software for other persons under Section 3(c).
+
+5. Other components, versions, and services
+
+This license does not replace a separate license expressly attached to a
+third-party component, dependency, submodule, asset, or separately licensed
+file. Preserve and comply with those applicable notices and terms. Nothing
+in this license withdraws rights already granted under another license for
+an earlier version or for separately licensed material.
+
+The applicable component and release materials determine which materials
+are offered under this license. Including this license in one repository or
+package does not license a different repository, a private component, ATI
+Options, watchdog, or ATI Strategy Studio unless that component is expressly
+offered under it. Merely linking to another component is not a license grant.
+
+This license grants no entitlement to hosted Studio services, credits,
+market data, broker services, optional paid modules, updates, technical
+support, certification, or service levels. Those items are governed by their
+own applicable terms. A license to use an obtained version does not promise
+delivery of future versions or continued access to any distribution server.
+
+6. Your strategies, data, and modifications
+
+You retain ownership of Your independently created strategies, models,
+configuration, prompts, data, and original modifications. Operating the
+Software does not assign that ownership to ATI or to a Licensor and does
+not require You to publish, upload, or license those materials to them.
+
+This clause does not give You ownership of copied Software code or relieve
+You of this license for covered code included in Your modifications. Separate
+service terms may apply if You choose to send content to a hosted service;
+this license does not itself authorize any such transmission.
+
+Submitting a patch or contribution does not transfer its copyright or grant
+an unrelated commercial-relicensing right under this license. Any contributor
+agreement or additional permission must be stated separately.
+
+7. Notices, names, and reserved rights
+
+You must not remove or falsify copyright or license notices from copies You
+distribute. You may identify the Software and its source accurately. This
+license does not grant trademark rights or permission to imply sponsorship,
+certification, or endorsement by ATI, BroYu Studio, or a Licensor.
+
+Rights not expressly granted are reserved. This license does not restrict
+rights You have independently under applicable law, including applicable
+copyright exceptions. It does not authorize access to systems, accounts,
+data, services, or credentials for which You lack permission.
+
+8. Duration, breach, and reinstatement
+
+For a copy obtained under this version of the license, the granted rights
+continue for the duration of the applicable copyright, subject to compliance
+with these terms. A later change to the license does not retroactively
+change the terms for that copy. A Licensor may separately offer other
+versions or terms.
+
+Your rights under this license end when You materially breach its terms.
+For a first breach, those rights are automatically reinstated if You cease
+the breach and take reasonable steps to correct its consequences within
+30 days after receiving written notice from a Licensor. Reinstatement does
+not eliminate responsibility for past unauthorized acts. For a repeated
+breach, reinstatement requires express written authorization.
+
+After termination, You must stop activities that depended on the terminated
+grant. This does not eliminate rights independently available under another
+license or applicable law. Compliant recipients retain the licenses they
+received directly under Section 4. Sections concerning ownership, reserved
+rights, disclaimers, liability, and interpretation survive termination.
+
+9. No warranty and allocation of responsibility
+
+To the fullest extent permitted by applicable law, the Software is supplied
+as available, without any express or implied warranty, including warranties
+of merchantability, fitness for a particular purpose, title, noninfringement,
+accuracy, reliability, availability, or compatibility. No Licensor promises
+investment performance, protection against loss, correct execution of every
+order, uninterrupted access, or error-free operation.
+
+You are responsible for assessing the Software, its configuration, and its
+fitness for Your circumstances, and for complying with laws and broker,
+exchange, data-provider, and other applicable terms. Historical, simulated,
+or AI-generated results do not constitute a promise of future results. The
+Software and this license do not provide individualized investment advice.
+
+To the fullest extent permitted by applicable law, no Licensor is liable
+under any legal theory for losses arising from the Software or this license,
+including trading or investment losses, lost revenue, lost opportunities,
+lost or corrupted data, business interruption, or other direct, indirect,
+incidental, special, or consequential loss. These exclusions do not apply
+to liability that applicable law does not permit to be excluded or limited.
+
+10. Interpretation and commercial inquiries
+
+This license applies only to the rights it addresses. An invalid or
+unenforceable provision is limited or severed only to the extent necessary,
+leaving the remaining provisions effective to the extent permitted by law.
+No waiver of one breach is a waiver of another.
+
+The English text of this license is the authoritative version to the extent
+permitted by applicable law. Translations and website summaries are aids to
+understanding and do not expand or replace it. A separate written commercial
+agreement controls for its parties and expressly covered scope if it grants
+different rights.
+
+Commercial licensing and support:
+https://ati.broyustudio.com/support
+
+End of ATI Source Available License 1.0.

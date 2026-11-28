@@ -19,6 +19,14 @@ Trading runs locally in Docker. Choose Trading and Sim, then sign in with the lo
 
 ![ATI Local Runtime](images/screenshot_en.png)
 
+## License
+
+ATI-owned code in this installer repository is available under the [ATI Source Available License 1.0](LICENSE), with a [Chinese explanation](LICENSE.zh-CN.md). Personal learning, modification, research and trading with your own funds in your own accounts are free, including profits from that trading. Institutional production use, operating accounts or services for others, white-label products, commercial embedding and commercial redistribution require separate written authorization.
+
+This is **source-available with commercial-use restrictions**, not an OSI-approved open source license. The license permits noncommercial sharing under its stated conditions. Separately licensed components, including the Apache-licensed broker adapters, and previously licensed versions retain their own terms. Your independently created strategies and data remain yours.
+
+This repository's license does not automatically license the images or other components it installs. Consult each component's accompanying license and the release scope. Studio subscriptions, credits, paid modules and updates have separate terms. Contact [official support](https://ati.broyustudio.com/support) for commercial authorization.
+
 ## Features
 
 - Local trading console at `http://127.0.0.1:5173`.
