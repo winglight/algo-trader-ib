@@ -617,6 +617,9 @@ activate_prepared_plugins() {
 
 validate_public_image_reference() {
   local image="$1" repository="$2"
+  # release_profile.py already validates custom/development OCI references.
+  # Preserve explicit private-registry and local-build choices in those channels.
+  case "${ATI_INSTALL_CHANNEL:-release}" in custom|development) return 0 ;; esac
   case "$image" in
     "ghcr.io/winglight/algo-trader/${repository}:"*|"ghcr.io/winglight/algo-trader/${repository}@sha256:"*)
       ;;
@@ -661,9 +664,11 @@ pull_application_images() {
 }
 
 require_local_application_images() {
-  local service local_image
+  local service local_image image_key
   for service in "${TRADER_IMAGE_SERVICES[@]}"; do
-    local_image="ghcr.io/winglight/algo-trader/${service}:${LOCAL_IMAGE_TAG}"
+    image_key="$(printf '%s_IMAGE' "$service" | tr '[:lower:]-' '[:upper:]_')"
+    if [ "$service" = broker-runner-service ]; then image_key=BROKER_RUNNER_IMAGE; fi
+    local_image="${!image_key}"
     if [ "$service" = frontend ]; then local_image="$1"; fi
     if ! docker image inspect "$local_image" >/dev/null; then
       echo "Required local Trader image is missing: $local_image" >&2
@@ -743,6 +748,12 @@ fi
 # Resolve an existing shared identity before starting any selected component.
 source "$ROOT_DIR/scripts/installer_python.sh"
 ati_ensure_installer_python
+# Resolve the entire image/source selection before creating identity or config.
+if [ -n "$LOCAL_IMAGE_TAG" ]; then
+  export ATI_INSTALL_CHANNEL=custom ATI_UPDATE_IMAGE_TAG="$LOCAL_IMAGE_TAG"
+fi
+source "$ROOT_DIR/scripts/release_profile.sh"
+ati_load_deployment_profile "$ROOT_DIR"
 ATI_ENVIRONMENT_DIR="$(python3 "$ROOT_DIR/scripts/agent_installation.py" environment --root "$ROOT_DIR" --requested-state "$ATI_REQUESTED_ENVIRONMENT_DIR")"
 export ATI_ENVIRONMENT_DIR
 ATI_CLOUD_GATEWAY_URL="$(python3 "$ROOT_DIR/scripts/agent_installation.py" gateway --root "$ROOT_DIR")"
@@ -930,7 +941,7 @@ echo "  Service passwords: generated automatically or preserved from the existin
 echo "  Environment file permissions: 0600"
 if [ -f "${ROOT_DIR}/.env" ]; then echo "  Redis active selection will be updated to the selected initial adapter."; fi
 if [ "$UPDATE_MODE" = "1" ]; then
-  echo "  Image channel: ${ATI_UPDATE_IMAGE_TAG:-latest} (GHCR)"
+  echo "  Deployment: ${ATI_INSTALL_CHANNEL}; ${ATI_DEPLOYMENT_PROFILE_ID} (GHCR)"
 fi
 if [ "$NON_INTERACTIVE" = "1" ] && [ "$UPDATE_MODE" = "1" ] && [ "${ATI_ALLOW_UPDATE:-0}" != "1" ]; then
   echo "Non-interactive update requires ATI_ALLOW_UPDATE=1." >&2
@@ -964,9 +975,14 @@ cp "$MIDDLE_BASE" "$MIDDLE_CANDIDATE"
 cp "$SCREENERS_BASE" "$SCREENERS_CANDIDATE"
 if [ -n "$LOCAL_IMAGE_TAG" ]; then
   env_set "$ROOT_CANDIDATE" ATI_IMAGE_TAG "$LOCAL_IMAGE_TAG"
-elif [ "$UPDATE_MODE" = "1" ]; then
-  env_set "$ROOT_CANDIDATE" ATI_IMAGE_TAG "${ATI_UPDATE_IMAGE_TAG:-latest}"
+else
+  env_set "$ROOT_CANDIDATE" ATI_IMAGE_TAG "$ATI_RUNTIME_IMAGE_TAG"
 fi
+for image_key in BACKEND_IMAGE BROKER_RUNNER_IMAGE FRONTEND_IMAGE ACCOUNT_SERVICE_IMAGE ORDERS_SERVICE_IMAGE MARKET_DATA_SERVICE_IMAGE RISK_SERVICE_IMAGE STRATEGY_SPEC_SERVICE_IMAGE AUDIT_SERVICE_IMAGE SCREENERS_SERVICE_IMAGE; do
+  env_set "$ROOT_CANDIDATE" "$image_key" "${!image_key}"
+done
+env_set "$ROOT_CANDIDATE" ATI_DEPLOYMENT_PROFILE_ID "$ATI_DEPLOYMENT_PROFILE_ID"
+env_set "$ROOT_CANDIDATE" ATI_DEPLOYMENT_PROFILE_SHA256 "$ATI_DEPLOYMENT_PROFILE_RESOLVED_SHA256"
 cleanup_candidates() {
   local rc=0
   run_install_operation "remove temporary environment candidates" rm -f "${ROOT_CANDIDATE:-}" "${MIDDLE_CANDIDATE:-}" "${SCREENERS_CANDIDATE:-}" || rc=$?
@@ -1104,9 +1120,9 @@ env_set "$ROOT_CANDIDATE" APP_DOCS_URL ""
 env_set "$ROOT_CANDIDATE" APP_REDOC_URL ""
 env_set "$ROOT_CANDIDATE" APP_OPENAPI_URL ""
 tag="$(read_env_value "$ROOT_CANDIDATE" ATI_IMAGE_TAG)"; tag="${tag:-latest}"
-backend_image="ghcr.io/winglight/algo-trader/backend:${tag}"
-broker_runner_image="ghcr.io/winglight/algo-trader/broker-runner-service:${tag}"
-frontend_image="${ATI_FRONTEND_IMAGE_OVERRIDE:-ghcr.io/winglight/algo-trader/frontend:${tag}}"
+backend_image="$BACKEND_IMAGE"
+broker_runner_image="$BROKER_RUNNER_IMAGE"
+frontend_image="$FRONTEND_IMAGE"
 validate_public_image_reference "$backend_image" backend
 validate_public_image_reference "$broker_runner_image" broker-runner-service
 validate_public_image_reference "$frontend_image" frontend

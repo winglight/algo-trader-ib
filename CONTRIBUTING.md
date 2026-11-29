@@ -19,7 +19,7 @@ mutation, configuration backup scope, and component selection:
 python -m pip install pytest
 bash -n setup_and_run.sh scripts/install.sh scripts/install_local_tools.sh
 python -m pytest -q tests/test_installer_permissions.py tests/test_installer_fail_fast.py tests/test_installer_env_backup_scope.py tests/test_component_modes.py
-python -m pytest -q tests/test_local_tools_packaging.py
+python -m pytest -q tests/test_release_profile.py tests/test_local_tools_packaging.py
 ```
 
 These tests use temporary files and mocked external commands. They do not certify

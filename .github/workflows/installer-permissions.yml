@@ -5,6 +5,12 @@ on:
     paths:
       - setup_and_run.sh
       - scripts/installer_lib.sh
+      - scripts/install.sh
+      - scripts/release_profile.py
+      - scripts/release_profile.sh
+      - scripts/install_local_tools.sh
+      - releases/**
+      - tests/test_release_profile.py
       - tests/test_installer_permissions.py
       - .github/workflows/installer-permissions.yml
   push:
@@ -12,6 +18,12 @@ on:
     paths:
       - setup_and_run.sh
       - scripts/installer_lib.sh
+      - scripts/install.sh
+      - scripts/release_profile.py
+      - scripts/release_profile.sh
+      - scripts/install_local_tools.sh
+      - releases/**
+      - tests/test_release_profile.py
       - tests/test_installer_permissions.py
       - .github/workflows/installer-permissions.yml
 
@@ -31,4 +43,4 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install pytest
       - run: bash -n setup_and_run.sh
-      - run: python -m pytest -q tests/test_installer_permissions.py tests/test_installer_fail_fast.py tests/test_installer_env_backup_scope.py tests/test_component_modes.py
+      - run: python -m pytest -q tests/test_installer_permissions.py tests/test_installer_fail_fast.py tests/test_installer_env_backup_scope.py tests/test_component_modes.py tests/test_release_profile.py tests/test_local_tools_packaging.py

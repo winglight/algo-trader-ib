@@ -20,7 +20,8 @@ def test_offline_install_preserves_data_and_has_no_service_or_identity(tmp_path)
     r=subprocess.run(['bash',str(root/'scripts/install_local_tools.sh'),'upgrade'],env=env,capture_output=True,text=True)
     assert r.returncode==0,r.stderr
     assert str(data) in (root/'.local-tools.env').read_text()
-    assert log.read_text().splitlines()==['pull ghcr.io/winglight/algo-trader/ati-local-tools:latest']
+    profile=json.loads((root/'releases/0.1.88-deployment.json').read_text())
+    assert log.read_text().splitlines()==['pull '+profile['images']['ati-local-tools']['reference']]
     assert not (root/'.research.env').exists()
 
 def test_replay_mounts_only_explicit_files_no_network_or_credentials(tmp_path):
