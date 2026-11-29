@@ -61,6 +61,23 @@ def test_custom_registry_and_local_image_references(reference):
     assert values["BACKEND_IMAGE"] == reference
 
 
+def test_real_local_image_preflight_checks_every_selected_reference(tmp_path):
+    source = (ROOT / "setup_and_run.sh").read_text()
+    required = "require_local_application_images() {" + source.split("require_local_application_images() {", 1)[1].split("\nbackup_database_for_update()", 1)[0]
+    validate = "validate_public_image_reference() {" + source.split("validate_public_image_reference() {", 1)[1].split("\nwait_for_http()", 1)[0]
+    services = "TRADER_IMAGE_SERVICES=(" + source.split("TRADER_IMAGE_SERVICES=(", 1)[1].split(")\n", 1)[0] + ")\n"
+    _, values = PROFILE.resolve(ROOT, {"ATI_INSTALL_CHANNEL": "custom", "ATI_UPDATE_IMAGE_TAG": "local", "BACKEND_IMAGE": "registry.example:5000/backend:local", "FRONTEND_IMAGE": "ati-frontend:local"})
+    log = tmp_path / "image-inspections"
+    command = 'set -euo pipefail\n' + services + validate + required + '\ndocker() { printf "%s\\n" "$*" >> "$CALLS"; }\nvalidate_public_image_reference "$BACKEND_IMAGE" backend\nvalidate_public_image_reference "$FRONTEND_IMAGE" frontend\nrequire_local_application_images "$FRONTEND_IMAGE"\n'
+    result = subprocess.run(["bash", "-c", command], env={**os.environ, **values, "CALLS": str(log)}, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text().splitlines()
+    assert len(calls) == 10
+    for service, key in PROFILE.IMAGE_KEYS.items():
+        if service != "ati-local-tools":
+            assert "image inspect " + values[key] in calls
+
+
 @pytest.mark.parametrize("reference", ["", "https://registry.example/image:dev", "image:dev\nINJECT=1", "image with spaces:dev"])
 def test_custom_image_rejects_invalid_references(reference):
     with pytest.raises(ValueError, match="invalid"):

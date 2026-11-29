@@ -667,6 +667,7 @@ require_local_application_images() {
   local service local_image image_key
   for service in "${TRADER_IMAGE_SERVICES[@]}"; do
     image_key="$(printf '%s_IMAGE' "$service" | tr '[:lower:]-' '[:upper:]_')"
+    if [ "$service" = broker-runner-service ]; then image_key=BROKER_RUNNER_IMAGE; fi
     local_image="${!image_key}"
     if [ "$service" = frontend ]; then local_image="$1"; fi
     if ! docker image inspect "$local_image" >/dev/null; then
