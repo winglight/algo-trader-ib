@@ -77,7 +77,7 @@ Docker Desktop，启动应用并等待 Docker Engine 就绪，
 请执行 `newgrp docker` 或重新登录，再重新运行一键安装命令。安装目录默认为
 `~/ati-local-runtime`。
 
-在以上环境中，脚本都会下载最新安装文件、检查运行依赖、交互式生成或保留配置、
+在以上环境中，脚本都会下载当前稳定部署组合的固定安装归档、检查运行依赖、交互式生成或保留配置、
 拉取所选服务与 adapter 所需镜像/插件，并通过 Docker Compose 创建本地服务。
 
 安装脚本会自动生成 Redis、MariaDB、Web 登录和 IB Gateway VNC 密码，并写入权限为
@@ -114,8 +114,8 @@ ati-local-user
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/winglight/algo-trader-ib/main/scripts/install.sh)" installer --update
 ```
 
-两个更新确认都默认继续，直接按回车即可。更新器下载最新安装文件，将镜像通道设为
-`latest`，从 GHCR 拉取最新镜像并更新 adapter 插件。启动新版应用前，会把 MariaDB
+两个更新确认都默认继续，直接按回车即可。更新器选择当前稳定部署组合，核验安装归档与发布锁，
+从 GHCR 按固定 digest 拉取镜像，并按固定提交与校验值更新 adapter 插件。启动新版应用前，会把 MariaDB
 完整逻辑备份以 `all-databases.sql.gz` 写入安装目录同级的
 `ati-local-runtime-backups/update-<UTC时间>/`。
 
@@ -245,7 +245,7 @@ installer 更新时会沿用当前 Redis 容器实际挂载的卷；不要执行
 
 ## 安全边界
 
-- 默认使用 `latest` 公开镜像；如需固定到特定版本，可在 `.env` 中设置 `ATI_IMAGE_TAG`。
+- 默认使用[固定部署组合](docs/deployment-profile.md)；开发与自定义覆盖需显式选择并会标记其范围。
 - 前端仅发布到 `127.0.0.1:5173`；后端和数据库留在 Docker 网络。
 - 默认不发布 Redis、MariaDB、后端 API 服务端口。
 - 默认不启用云平台、云端 Studio、Agents、AI Model Ops 或 News 服务。
@@ -325,3 +325,9 @@ New installations complete local setup without opening Studio binding or startin
 安装本地 Agent 时，先选择 Codex 或 Claude Code，再输入用于 Studio 的 ATI 云端账号邮箱（与模型账号不同）。安装器验证已有设备的账号归属，仅复用同账号绑定；local/public 版账号不同时使用独立 Agent 环境，保留原绑定。首次绑定在浏览器中登录所输入的账号并确认，其他账号无法批准；安装器不收集云账号密码。非交互安装必须显式提供 `ATI_AGENT_CLOUD_ACCOUNT=you@example.com`，Agent 单独安装脚本也支持 `--cloud-account`。
 
 新建 Agent 镜像时若 PyPI 下载超时，可在运行安装器时设置 `ATI_AGENT_PIP_INDEX_URL`，指定可信的 HTTPS Python 包索引；默认仍为 `https://pypi.org/simple`。不接受含凭据或查询参数的地址。该配置只选择构建时的依赖来源，已有镜像和运行中的 Agent 账号配置保持不变。
+
+## 发布组合与贡献
+
+默认安装器固定安装源码归档、10 个 Trader 镜像、本地工具镜像与 Adapter 源码。详情见[固定部署组合与显式覆盖](docs/deployment-profile.md)；基础设施和可选服务有明确的范围限制。既有 0.1.88 镜像不包含后来合入 main 的修复，安装与交易验收仍单独进行。
+
+[贡献指南](CONTRIBUTING.md) · [安全问题报告](SECURITY.md)

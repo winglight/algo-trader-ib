@@ -86,7 +86,7 @@ taken effect after installation, run `newgrp docker` or log in again, then rerun
 the one-line installer. The default installation directory is
 `~/ati-local-runtime`.
 
-On every platform, the script downloads the latest installer files, checks
+On every platform, the script downloads the fixed installer archive selected by the current stable profile, checks
 runtime dependencies, interactively creates or preserves configuration, pulls
 the images and adapter plugins required by the selection, and creates the local
 services with Docker Compose.
@@ -130,8 +130,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/winglight/algo-trader-ib
 ```
 
 Both update confirmations default to yes, so pressing Enter continues. The
-updater downloads the latest installer files, pins the image channel to `latest`,
-pulls current images from GHCR, and updates adapter plugins. Before starting the
+updater verifies the fixed installer archive and deployment profile,
+pulls the selected image digests from GHCR, and verifies the fixed adapter source. Before starting the
 updated application, it writes a complete logical MariaDB backup to the sibling
 directory `ati-local-runtime-backups/update-<UTC timestamp>/` as
 `all-databases.sql.gz`.
@@ -286,7 +286,7 @@ creates a new installation fingerprint; link Studio again only if you want its i
 
 ## Security Boundary
 
-- Public images default to the `latest` tag; set `ATI_IMAGE_TAG` in `.env` when you intentionally pin a specific release.
+- The default installer uses a fixed deployment profile; see [release selection and explicit custom/development overrides](docs/deployment-profile.md).
 - The frontend is published on `127.0.0.1:5173`; backend and database ports stay on the Docker network.
 - Redis, MariaDB, and backend API service ports are not published by default.
 - Cloud platform, Cloud Studio, Agents, AI Model Ops, and News services are not started by default.
@@ -395,3 +395,9 @@ Automation may specify `--agent-provider codex` or `--agent-provider claude`. Wi
 Non-interactive Agent installation requires `ATI_AGENT_CLOUD_ACCOUNT=you@example.com`; the Agent-only script also accepts `--cloud-account`. This is the ATI cloud account, separate from the Codex/Claude model login.
 
 If PyPI downloads time out during a new Agent image build, set `ATI_AGENT_PIP_INDEX_URL` to a trusted HTTPS Python package index when running the installer. The default is `https://pypi.org/simple`. URLs containing credentials or query parameters are rejected. This setting only selects the build-time dependency source; existing images and running Agent account settings are preserved.
+
+## Release selection and contributions
+
+[Fixed deployment selection](docs/deployment-profile.md) · [Contributing](CONTRIBUTING.md) · [Security reports](SECURITY.md)
+
+The default installer pins its source archive, the ten Trader images, local-tools and adapter source. Optional services and infrastructure have a separately stated scope. Existing 0.1.88 images do not acquire later main-branch fixes; installation and trading acceptance remain separate.

@@ -4,7 +4,8 @@ umask 077
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ACTION="${1:-install}"
 case "$ACTION" in install|upgrade) ;; *) echo 'Use install or upgrade.' >&2; exit 2 ;; esac
-export ATI_LOCAL_TOOLS_IMAGE="${ATI_LOCAL_TOOLS_IMAGE:-ghcr.io/winglight/algo-trader/ati-local-tools:${ATI_UPDATE_IMAGE_TAG:-latest}}"
+source "$ROOT_DIR/scripts/release_profile.sh"
+ati_load_deployment_profile "$ROOT_DIR"
 # Preserve the prior local data directory without evaluating configuration as shell.
 PREVIOUS_DATA="$(python3 - "$ROOT_DIR/.local-tools.env" <<'PYREAD'
 import shlex,sys
