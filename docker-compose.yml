@@ -7,7 +7,7 @@ x-local-runtime: &local-runtime
 
 services:
   backend:
-    image: ghcr.io/winglight/algo-trader/backend:${ATI_IMAGE_TAG:-latest}
+    image: ${BACKEND_IMAGE:-ghcr.io/winglight/algo-trader/backend:${ATI_IMAGE_TAG:-latest}}
     container_name: ${ATI_CONTAINER_PREFIX:-algo-trader}-backend
     volumes:
       - ./data:/app/data
@@ -150,7 +150,7 @@ services:
     restart: unless-stopped
 
   account-service:
-    image: ghcr.io/winglight/algo-trader/account-service:${ATI_IMAGE_TAG:-latest}
+    image: ${ACCOUNT_SERVICE_IMAGE:-ghcr.io/winglight/algo-trader/account-service:${ATI_IMAGE_TAG:-latest}}
     container_name: ${ATI_CONTAINER_PREFIX:-algo-trader}-account
     volumes:
       - ./data:/app/data
@@ -166,7 +166,7 @@ services:
         condition: service_started
 
   orders-service:
-    image: ghcr.io/winglight/algo-trader/orders-service:${ATI_IMAGE_TAG:-latest}
+    image: ${ORDERS_SERVICE_IMAGE:-ghcr.io/winglight/algo-trader/orders-service:${ATI_IMAGE_TAG:-latest}}
     container_name: ${ATI_CONTAINER_PREFIX:-algo-trader}-orders
     volumes:
       - ./data:/app/data
@@ -183,7 +183,7 @@ services:
         condition: service_started
 
   market-data-service:
-    image: ghcr.io/winglight/algo-trader/market-data-service:${ATI_IMAGE_TAG:-latest}
+    image: ${MARKET_DATA_SERVICE_IMAGE:-ghcr.io/winglight/algo-trader/market-data-service:${ATI_IMAGE_TAG:-latest}}
     container_name: ${ATI_CONTAINER_PREFIX:-algo-trader}-market-data
     volumes:
       - ./data:/app/data
@@ -209,7 +209,7 @@ services:
       start_period: 10s
 
   risk-service:
-    image: ghcr.io/winglight/algo-trader/risk-service:${ATI_IMAGE_TAG:-latest}
+    image: ${RISK_SERVICE_IMAGE:-ghcr.io/winglight/algo-trader/risk-service:${ATI_IMAGE_TAG:-latest}}
     container_name: ${ATI_CONTAINER_PREFIX:-algo-trader}-risk
     volumes:
       - ./data:/app/data
@@ -223,7 +223,7 @@ services:
     restart: unless-stopped
 
   strategy-spec-service:
-    image: ghcr.io/winglight/algo-trader/strategy-spec-service:${ATI_IMAGE_TAG:-latest}
+    image: ${STRATEGY_SPEC_SERVICE_IMAGE:-ghcr.io/winglight/algo-trader/strategy-spec-service:${ATI_IMAGE_TAG:-latest}}
     container_name: ${ATI_CONTAINER_PREFIX:-algo-trader}-strategy-spec
     volumes:
       - ./data:/app/data
@@ -247,7 +247,7 @@ services:
     restart: unless-stopped
 
   audit-service:
-    image: ghcr.io/winglight/algo-trader/audit-service:${ATI_IMAGE_TAG:-latest}
+    image: ${AUDIT_SERVICE_IMAGE:-ghcr.io/winglight/algo-trader/audit-service:${ATI_IMAGE_TAG:-latest}}
     container_name: ${ATI_CONTAINER_PREFIX:-algo-trader}-audit
     volumes:
       - ./data:/app/data
@@ -281,7 +281,7 @@ services:
     restart: unless-stopped
 
   screeners-service:
-    image: ghcr.io/winglight/algo-trader/screeners-service:${ATI_IMAGE_TAG:-latest}
+    image: ${SCREENERS_SERVICE_IMAGE:-ghcr.io/winglight/algo-trader/screeners-service:${ATI_IMAGE_TAG:-latest}}
     container_name: ${ATI_CONTAINER_PREFIX:-algo-trader}-screeners
     volumes:
       - ./data:/app/data

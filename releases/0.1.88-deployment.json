@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "kind": "installer-deployment-profile",
+  "profileId": "ati-trader-0.1.88-20261129",
+  "runtimeRelease": "0.1.88",
+  "runtimeSourceCommit": "f29edfff932a2a90e1c03bbce89694f2ff81d103",
+  "evidence": {
+    "kind": "anonymous-registry-manifests-and-trader-git-tree",
+    "observedAtUtc": "2026-11-29T00:39:05Z",
+    "note": "Installer-owned deployment profile; not a copy of the GitHub Release attachment. Registry and source verification only; installation, upgrade and trading acceptance are deferred. New main-branch fixes are not included in these existing runtime images."
+  },
+  "images": {
+    "backend": {
+      "reference": "ghcr.io/winglight/algo-trader/backend@sha256:ba095d2341dc4ce1c007f7404347d1760eef06807c78f18dd8e225a1cf1cb48b",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "broker-runner-service": {
+      "reference": "ghcr.io/winglight/algo-trader/broker-runner-service@sha256:8eda0c8f22db3918a63cf1ee7ee013efff4e7a64cdad9147193e27e0d2c833da",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "frontend": {
+      "reference": "ghcr.io/winglight/algo-trader/frontend@sha256:727aca84d087dd3a91e4a7e6b07f055a6b871bca7547c50326f1767259bded16",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "strategy-spec-service": {
+      "reference": "ghcr.io/winglight/algo-trader/strategy-spec-service@sha256:e79737d429966d36cd88b7351228fa8f0136b071c1b6a835e4f05419b0dfc8aa",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "screeners-service": {
+      "reference": "ghcr.io/winglight/algo-trader/screeners-service@sha256:d8859560377f6a457cb6be3229da2022e3d757daf960fd069f6aacb5ba01a341",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "account-service": {
+      "reference": "ghcr.io/winglight/algo-trader/account-service@sha256:bbf6cc07257cbed9ec50e4b5204bb16bfec4896caea550c1a65ff295200dc011",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "orders-service": {
+      "reference": "ghcr.io/winglight/algo-trader/orders-service@sha256:e3d9f18e2a6b114185fb3c3121b87a021cbd28e2dd8c4fd467113528269798fa",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "market-data-service": {
+      "reference": "ghcr.io/winglight/algo-trader/market-data-service@sha256:842e3fb3fc35c6d83b6eae69b9a262a69459a8512b96495e9b18953085fb9bfc",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "risk-service": {
+      "reference": "ghcr.io/winglight/algo-trader/risk-service@sha256:08dcacc19fcdb5aa1e2418972c4065c593da98ba6e62d4ea60c73b346c7235b8",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "audit-service": {
+      "reference": "ghcr.io/winglight/algo-trader/audit-service@sha256:cd5fd7a61f1ef0f88ba22c86937ecec189fa06073dc95cf781044d656845c4de",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    },
+    "ati-local-tools": {
+      "reference": "ghcr.io/winglight/algo-trader/ati-local-tools@sha256:8cfe6784dc50b199f6eb47b9207e93e1f4c21b8150d8ff9afabe686258a58974",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ]
+    }
+  },
+  "adapters": {
+    "repository": "winglight/algo-trader-broker-adapters",
+    "commit": "2f61b4854eab9de827be5f48e718ac01aad253bb",
+    "archiveUrl": "https://github.com/winglight/algo-trader-broker-adapters/archive/2f61b4854eab9de827be5f48e718ac01aad253bb.tar.gz",
+    "archiveSha256": "a3501f9456eb5025a7d33aba894f210c0b521319ee05df02c253540684f97c6c"
+  },
+  "outsideScope": [
+    "redis:7-alpine",
+    "mariadb:11.4",
+    "optional IB Gateway image and broker dependencies",
+    "optional Studio research/trading connectors and copilot",
+    "optional Agent/provider packages and installer Python bootstrap",
+    "host OS, Docker engine, credentials, local data and generated configuration"
+  ]
+}

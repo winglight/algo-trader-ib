@@ -2,7 +2,13 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-ARCHIVE_URL="${ATI_PUBLIC_ARCHIVE_URL:-https://github.com/winglight/algo-trader-ib/archive/refs/heads/main.zip}"
+# Filled by a subsequent commit after this implementation commit exists. The
+# pinned payload records its own selected ref when downloaded; no self-SHA pin.
+PINNED_INSTALLER_COMMIT="d662a0fedcee5c3f842364fa8e10765eedd232a1"
+PINNED_INSTALLER_ARCHIVE_SHA256="c04204b976462e7459736ba8e1df180528590dc24e8d653a1f6a67e81b0621c0"
+ARCHIVE_URL=""
+EXPECTED_ARCHIVE_SHA256=""
+SELECTED_INSTALLER_COMMIT=""
 INSTALL_DIR="${ATI_INSTALL_DIR:-$HOME/ati-local-runtime}"
 NON_INTERACTIVE=0
 UPDATE_MODE=0
@@ -161,7 +167,7 @@ confirm_update_install_dir() {
     }
     return 0
   fi
-  read -r -p "Download the latest public release and keep local configuration? [Y/n]: " reply
+  read -r -p "Download the selected deployment profile and keep local configuration? [Y/n]: " reply
   case "$(printf '%s' "$reply" | tr '[:upper:]' '[:lower:]')" in
     ""|y|yes)
       ;;
@@ -461,6 +467,106 @@ resume_runtime_after_failed_update() {
   fi
 }
 
+select_installer_source() {
+  local channel="${ATI_INSTALL_CHANNEL:-release}" record='' saved='' selection='' saved_profile='' ref checksum
+  case "$channel" in release|development|custom) ;; *) echo 'Invalid ATI_INSTALL_CHANNEL.' >&2; return 2 ;; esac
+  ref="$PINNED_INSTALLER_COMMIT"; checksum="$PINNED_INSTALLER_ARCHIVE_SHA256"
+  # Only a locally invoked installed bootstrap reuses its saved selection.
+  # A fresh remote bootstrap selects its current stable defaults, enabling upgrades.
+  if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+    record="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/install-source.json"
+  fi
+  if [ -n "$record" ] && [ -f "$record" ] && [ -z "${ATI_INSTALLER_REF:-}" ] && [ -z "${ATI_PUBLIC_ARCHIVE_URL:-}" ] && [ "$channel" != development ]; then
+    command -v python3 >/dev/null 2>&1 || { echo 'Python 3 is required to read the installed deployment selection.' >&2; return 2; }
+    saved="$(python3 - "$record" <<'PYSOURCE'
+import json,os,re,sys
+from pathlib import Path
+value=json.load(open(sys.argv[1]))
+ref=value.get('installerCommit',''); checksum=value.get('installerArchiveSha256','')
+if not re.fullmatch('[0-9a-f]{40}',ref) or not re.fullmatch('[0-9a-f]{64}',checksum):
+    raise SystemExit('Invalid saved installer selection; use the current remote bootstrap or an explicit custom source.')
+print(ref+' '+checksum)
+if (value.get('deploymentProfilePath') == 'releases/selected-custom-profile.json'
+        and not os.environ.get('ATI_DEPLOYMENT_PROFILE')
+        and os.environ.get('ATI_INSTALL_CHANNEL') != 'release'):
+    profile=Path(sys.argv[1]).resolve().parent / 'releases/selected-custom-profile.json'
+    digest=value.get('deploymentProfileSha256','')
+    if not re.fullmatch('[0-9a-f]{64}',digest) or any(c in str(profile) for c in '\n\r'):
+        raise SystemExit('Invalid saved custom profile selection.')
+    print(str(profile))
+    print(digest)
+PYSOURCE
+)" || return $?
+    selection="${saved%%$'\n'*}"
+    ref="${selection%% *}"; checksum="${selection#* }"
+    if [[ "$saved" == *$'\n'* ]]; then
+      saved_profile="${saved#*$'\n'}"
+      export ATI_DEPLOYMENT_PROFILE="${saved_profile%%$'\n'*}"
+      export ATI_DEPLOYMENT_PROFILE_SHA256="${saved_profile#*$'\n'}"
+      channel=custom; export ATI_INSTALL_CHANNEL=custom
+    fi
+  fi
+  if [ "$channel" = development ]; then
+    ARCHIVE_URL="https://github.com/winglight/algo-trader-ib/archive/refs/heads/main.zip"
+    checksum=''; ref=''
+  else
+    ref="${ATI_INSTALLER_REF:-$ref}"
+    checksum="${ATI_PUBLIC_ARCHIVE_SHA256:-$checksum}"
+    if [ -n "${ATI_INSTALLER_REF:-}" ] && [ -z "${ATI_PUBLIC_ARCHIVE_SHA256:-}" ]; then checksum=''; fi
+    ARCHIVE_URL="https://github.com/winglight/algo-trader-ib/archive/${ref}.zip"
+  fi
+  if [ -n "${ATI_PUBLIC_ARCHIVE_URL:-}" ]; then
+    [ "${ATI_INSTALL_CHANNEL:-custom}" != release ] || { echo 'A custom archive requires ATI_INSTALL_CHANNEL=custom.' >&2; return 2; }
+    channel=custom; export ATI_INSTALL_CHANNEL=custom
+    ARCHIVE_URL="$ATI_PUBLIC_ARCHIVE_URL"; checksum="${ATI_PUBLIC_ARCHIVE_SHA256:-}"; ref="${ATI_INSTALLER_REF:-}"
+  fi
+  if [ "$channel" = release ]; then
+    [[ "$ref" =~ ^[0-9a-f]{40}$ && "$checksum" =~ ^[0-9a-f]{64}$ ]] || {
+      echo 'Release bootstrap requires an immutable installer commit and archive SHA256. Use the current remote bootstrap or explicitly choose development/custom.' >&2; return 2;
+    }
+  fi
+  [[ -z "$checksum" || "$checksum" =~ ^[0-9a-f]{64}$ ]] || { echo 'Invalid installer archive SHA256.' >&2; return 2; }
+  EXPECTED_ARCHIVE_SHA256="$checksum"; SELECTED_INSTALLER_COMMIT="$ref"
+  echo "Installer selection: $channel; commit ${ref:-unlocked}; archive checksum ${checksum:-unlocked}."
+  if [ "$channel" != release ]; then echo 'CUSTOM/DEVELOPMENT installer source: outside the fixed release combination.'; fi
+}
+
+verify_installer_archive() {
+  local archive="$1" actual
+  [ -n "$EXPECTED_ARCHIVE_SHA256" ] || return 0
+  if command -v sha256sum >/dev/null 2>&1; then actual="$(sha256sum "$archive" | awk '{print $1}')"
+  else actual="$(shasum -a 256 "$archive" | awk '{print $1}')"; fi
+  [ "$actual" = "$EXPECTED_ARCHIVE_SHA256" ] || {
+    echo 'INSTALLER_ARCHIVE_INVALID: SHA256 mismatch; installed configuration and services were preserved.' >&2; return 2;
+  }
+}
+
+validate_downloaded_profile() {
+  local extracted="$1" requested_profile="${ATI_DEPLOYMENT_PROFILE:-}" staged_profile
+  if [ ! -f "$extracted/scripts/release_profile.py" ]; then
+    [ "${ATI_INSTALL_CHANNEL:-release}" != release ] || { echo 'DEPLOYMENT_PROFILE_INVALID: downloaded release has no validator.' >&2; return 2; }
+    echo 'CUSTOM/DEVELOPMENT archive has no deployment profile; its runtime is not release-locked.'
+    return 0
+  fi
+  source "$extracted/scripts/installer_python.sh"
+  ati_ensure_installer_python
+  # Freeze an explicitly selected profile before replacing its possible old
+  # installation path or changing cwd. The candidate and final paths contain
+  # the same validated bytes; later standalone tools read the recorded path.
+  if [ -n "$requested_profile" ]; then
+    staged_profile="$extracted/releases/selected-custom-profile.json"
+    mkdir -p "$extracted/releases"
+    cp "$requested_profile" "$staged_profile" || return $?
+    export ATI_DEPLOYMENT_PROFILE="$staged_profile"
+  fi
+  python3 "$extracted/scripts/release_profile.py" --root "$extracted" check || return $?
+  python3 "$extracted/scripts/release_profile.py" --root "$extracted" record \
+    --installer-ref "$SELECTED_INSTALLER_COMMIT" --archive-sha256 "$EXPECTED_ARCHIVE_SHA256" || return $?
+  if [ -n "$requested_profile" ]; then
+    export ATI_DEPLOYMENT_PROFILE="$INSTALL_DIR/releases/selected-custom-profile.json"
+  fi
+}
+
 download_with_zip() {
   local tmp env_backup env_manifest runtime_backup extracted archive_url separator
   if [ "$UPDATE_MODE" = "1" ] && ! dir_has_entries "$INSTALL_DIR"; then
@@ -484,8 +590,6 @@ download_with_zip() {
   runtime_backup="$(mktemp -d "${INSTALL_DIR}.runtime-preserve.XXXXXX")"
   mkdir -p "$env_backup"
   touch "$env_manifest"
-  backup_env_files "$env_backup" "$env_manifest"
-  capture_redis_volume_name
   archive_url="$ARCHIVE_URL"
   case "$archive_url" in
     https://github.com/*/archive/refs/heads/*.zip*)
@@ -494,12 +598,17 @@ download_with_zip() {
       ;;
   esac
   curl -fsSL "$archive_url" -o "${tmp}/ati-local-runtime.zip"
+  verify_installer_archive "${tmp}/ati-local-runtime.zip"
   unzip -q "${tmp}/ati-local-runtime.zip" -d "$tmp"
   extracted="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d -name 'algo-trader-ib-*' | head -n 1)"
   if [ -z "$extracted" ]; then
     echo "Unable to locate downloaded installer files." >&2
     exit 1
   fi
+  # Validate before any Docker query, stopped service, config replacement or update guard.
+  validate_downloaded_profile "$extracted"
+  backup_env_files "$env_backup" "$env_manifest"
+  capture_redis_volume_name
   if [ "$UPDATE_MODE" = "1" ] && ati_component_has "$UPDATE_COMPONENTS" trading; then
     # Prefer the installed guard so an older downloaded archive cannot remove
     # its own downgrade check before the current protection is stopped.
@@ -553,6 +662,7 @@ if ! has_cmd curl; then
   exit 1
 fi
 ensure_unzip
+select_installer_source
 if [ "$UPDATE_MODE" = 1 ] && ati_component_has "$UPDATE_COMPONENTS" trading; then
   check_update_storage "$INSTALL_DIR"
 fi
