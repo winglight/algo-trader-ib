@@ -51,6 +51,11 @@ Use `python3 scripts/release_profile.py check` for a read-only profile validatio
 An explicit local `ATI_DEPLOYMENT_PROFILE` may be supplied in custom mode, with
 `ATI_DEPLOYMENT_PROFILE_SHA256` to require a particular checksum. This does not
 publish that profile as a release or bypass image/source validation.
+Before an update replaces any files, an explicitly selected profile is copied
+into the candidate installation and validated there. The installed record keeps
+that profile's relative path and checksum, so setup and later standalone tools
+read the same content even if the original file was relative or inside the old
+installation. Use the current remote bootstrap to select a newer default profile.
 
 默认安装固定安装器提交并核验归档，再校验部署组合。已安装目录中的本地更新命令
 复用记录的组合；要选择更新的稳定组合，请重新使用 README 的远程安装命令并加

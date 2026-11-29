@@ -525,7 +525,7 @@ verify_installer_archive() {
 }
 
 validate_downloaded_profile() {
-  local extracted="$1"
+  local extracted="$1" requested_profile="${ATI_DEPLOYMENT_PROFILE:-}" staged_profile
   if [ ! -f "$extracted/scripts/release_profile.py" ]; then
     [ "${ATI_INSTALL_CHANNEL:-release}" != release ] || { echo 'DEPLOYMENT_PROFILE_INVALID: downloaded release has no validator.' >&2; return 2; }
     echo 'CUSTOM/DEVELOPMENT archive has no deployment profile; its runtime is not release-locked.'
@@ -533,9 +533,21 @@ validate_downloaded_profile() {
   fi
   source "$extracted/scripts/installer_python.sh"
   ati_ensure_installer_python
+  # Freeze an explicitly selected profile before replacing its possible old
+  # installation path or changing cwd. The candidate and final paths contain
+  # the same validated bytes; later standalone tools read the recorded path.
+  if [ -n "$requested_profile" ]; then
+    staged_profile="$extracted/releases/selected-custom-profile.json"
+    mkdir -p "$extracted/releases"
+    cp "$requested_profile" "$staged_profile" || return $?
+    export ATI_DEPLOYMENT_PROFILE="$staged_profile"
+  fi
   python3 "$extracted/scripts/release_profile.py" --root "$extracted" check || return $?
   python3 "$extracted/scripts/release_profile.py" --root "$extracted" record \
-    --installer-ref "$SELECTED_INSTALLER_COMMIT" --archive-sha256 "$EXPECTED_ARCHIVE_SHA256"
+    --installer-ref "$SELECTED_INSTALLER_COMMIT" --archive-sha256 "$EXPECTED_ARCHIVE_SHA256" || return $?
+  if [ -n "$requested_profile" ]; then
+    export ATI_DEPLOYMENT_PROFILE="$INSTALL_DIR/releases/selected-custom-profile.json"
+  fi
 }
 
 download_with_zip() {

@@ -11,6 +11,7 @@ import re
 import sys
 
 DEFAULT_PROFILE = "releases/0.1.88-deployment.json"
+CUSTOM_PROFILE = "releases/selected-custom-profile.json"
 DEFAULT_PROFILE_SHA256 = "b9411cfe39b6b0fa12d491da09e0b3a69723e2c996325ca75a7d6e13f54fd1a7"
 REGISTRY = "ghcr.io/winglight/algo-trader/"
 ADAPTER_REPOSITORY = "winglight/algo-trader-broker-adapters"
@@ -43,12 +44,19 @@ def unique_object(pairs):
 
 
 def read_profile(root: Path, env: dict[str, str]):
-    path = Path(env.get("ATI_DEPLOYMENT_PROFILE", root / DEFAULT_PROFILE))
+    root = root.resolve()
+    saved = {}
+    record = root / "install-source.json"
+    if not env.get("ATI_DEPLOYMENT_PROFILE") and record.is_file():
+        saved = json.loads(record.read_bytes(), object_pairs_hook=unique_object)
+        require(isinstance(saved, dict), "installed source record must be an object")
+        require(saved.get("deploymentProfilePath", DEFAULT_PROFILE) in {DEFAULT_PROFILE, CUSTOM_PROFILE}, "invalid saved deployment profile path")
+    path = Path(env.get("ATI_DEPLOYMENT_PROFILE", root / saved.get("deploymentProfilePath", DEFAULT_PROFILE))).resolve()
     payload = path.read_bytes()
     actual = hashlib.sha256(payload).hexdigest()
     expected = env.get("ATI_DEPLOYMENT_PROFILE_SHA256")
     if not env.get("ATI_DEPLOYMENT_PROFILE"):
-        expected = expected or DEFAULT_PROFILE_SHA256
+        expected = expected or saved.get("deploymentProfileSha256") or DEFAULT_PROFILE_SHA256
     if expected:
         require(bool(re.fullmatch(r"[0-9a-f]{64}", expected)), "invalid profile SHA256")
         require(actual == expected, "deployment profile SHA256 mismatch")
@@ -74,7 +82,7 @@ def read_profile(root: Path, env: dict[str, str]):
     require(adapters.get("archiveUrl") == expected_url, "adapter archive must match its immutable commit")
     require(bool(re.fullmatch(r"[0-9a-f]{64}", adapters.get("archiveSha256", ""))), "invalid adapter archive SHA256")
     require(isinstance(data.get("outsideScope"), list) and data["outsideScope"] and all(isinstance(s, str) for s in data["outsideScope"]), "profile must disclose its scope limits")
-    return data, actual
+    return data, actual, path, saved.get("channel", "release")
 
 
 def valid_custom_image(reference: str) -> bool:
@@ -87,9 +95,9 @@ def valid_custom_image(reference: str) -> bool:
 
 
 def resolve(root: Path, env: dict[str, str]):
-    channel = env.get("ATI_INSTALL_CHANNEL", "release")
+    profile, profile_sha, profile_path, saved_channel = read_profile(root, env)
+    channel = env.get("ATI_INSTALL_CHANNEL", saved_channel)
     require(channel in {"release", "development", "custom"}, "ATI_INSTALL_CHANNEL must be release, development or custom")
-    profile, profile_sha = read_profile(root, env)
     values = {key: profile["images"][service]["reference"] for service, key in IMAGE_KEYS.items()}
     adapters = profile["adapters"]
     values.update(ATI_ADAPTERS_REPOSITORY=adapters["repository"], ATI_ADAPTERS_REF=adapters["commit"],
@@ -132,7 +140,10 @@ def resolve(root: Path, env: dict[str, str]):
     checksum = values["ATI_ADAPTERS_ARCHIVE_SHA256"]
     require(not checksum or bool(re.fullmatch(r"[0-9a-f]{64}", checksum)), "invalid adapter archive checksum")
     values.update(ATI_INSTALL_CHANNEL=channel, ATI_RUNTIME_IMAGE_TAG=tag,
-                  ATI_DEPLOYMENT_PROFILE_ID=profile["profileId"], ATI_DEPLOYMENT_PROFILE_RESOLVED_SHA256=profile_sha)
+                  ATI_DEPLOYMENT_PROFILE_ID=profile["profileId"], ATI_DEPLOYMENT_PROFILE_RESOLVED_SHA256=profile_sha,
+                  ATI_DEPLOYMENT_PROFILE_RESOLVED_PATH=str(profile_path))
+    if env.get("ATI_DEPLOYMENT_PROFILE") or profile_path == (root.resolve() / CUSTOM_PROFILE):
+        values["ATI_DEPLOYMENT_PROFILE"] = str(profile_path)
     return profile, values
 
 
@@ -159,6 +170,7 @@ def main() -> int:
             record = {"schemaVersion": 1, "channel": channel, "installerCommit": args.installer_ref,
                       "installerArchiveSha256": args.archive_sha256, "deploymentProfileId": profile["profileId"],
                       "deploymentProfileSha256": values["ATI_DEPLOYMENT_PROFILE_RESOLVED_SHA256"],
+                      "deploymentProfilePath": str(Path(values["ATI_DEPLOYMENT_PROFILE_RESOLVED_PATH"]).relative_to(args.root.resolve())),
                       "runtimeSourceCommit": profile["runtimeSourceCommit"]}
             (args.root / "install-source.json").write_text(json.dumps(record, indent=2) + "\n")
     except (OSError, ValueError, TypeError, KeyError) as exc:

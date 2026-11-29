@@ -183,3 +183,52 @@ def test_direct_local_tools_install_uses_release_digest(tmp_path):
     _, values = PROFILE.resolve(ROOT, {})
     assert log.read_text().splitlines() == ["pull " + values["ATI_LOCAL_TOOLS_IMAGE"]]
     assert values["ATI_LOCAL_TOOLS_IMAGE"] in (root / ".local-tools.env").read_text()
+
+
+@pytest.mark.parametrize("inside_old_installation", [False, True])
+def test_custom_profile_survives_cwd_change_and_old_tree_replacement(tmp_path, inside_old_installation):
+    installed = tmp_path / "installed"
+    installed.mkdir()
+    (installed / ".components.env").write_text("ATI_INSTALLED_COMPONENTS=research\n")
+    data = json.loads((ROOT / PROFILE.DEFAULT_PROFILE).read_text())
+    data["profileId"] = "custom-profile-fixture"
+    data["images"]["ati-local-tools"]["reference"] = PROFILE.REGISTRY + "ati-local-tools@sha256:" + "a" * 64
+    original = json.dumps(data).encode()
+    requested = (installed if inside_old_installation else tmp_path) / "chosen-profile.json"
+    requested.write_bytes(original)
+    archive = tmp_path / "candidate.zip"
+    setup = '''#!/bin/bash
+set -eu
+python3 scripts/release_profile.py check
+test -f "$ATI_DEPLOYMENT_PROFILE"
+printf '%s' "$ATI_DEPLOYMENT_PROFILE" > setup-profile-path
+'''
+    with zipfile.ZipFile(archive, "w") as bundle:
+        for name in ["scripts/release_profile.py", "scripts/release_profile.sh", "scripts/installer_python.sh", "scripts/install_local_tools.sh", PROFILE.DEFAULT_PROFILE]:
+            bundle.writestr("algo-trader-ib-candidate/" + name, (ROOT / name).read_bytes())
+        bundle.writestr("algo-trader-ib-candidate/setup_and_run.sh", setup)
+    commands = tmp_path / "bin"
+    commands.mkdir()
+    curl = commands / "curl"
+    curl.write_text('#!/bin/bash\nwhile [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then cp "$ARCHIVE_FIXTURE" "$2"; exit; fi; shift; done\nexit 1\n')
+    curl.chmod(0o755)
+    docker = commands / "docker"
+    docker.write_text('#!/bin/bash\nprintf "%s\\n" "$*" >> "$CALLS"\n')
+    docker.chmod(0o755)
+    log = tmp_path / "calls"
+    env = {**os.environ, "PATH": str(commands) + os.pathsep + os.environ["PATH"], "ATI_INSTALL_DIR": str(installed), "ATI_PUBLIC_ARCHIVE_URL": "https://fixture.invalid/installer.zip", "ATI_ALLOW_UPDATE": "1", "ARCHIVE_FIXTURE": str(archive), "CALLS": str(log), "ATI_DEPLOYMENT_PROFILE": str(requested) if inside_old_installation else requested.name}
+    result = subprocess.run(["bash", str(ROOT / "scripts/install.sh"), "--update", "--non-interactive"], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+    preserved = installed / PROFILE.CUSTOM_PROFILE
+    assert preserved.read_bytes() == original
+    assert Path((installed / "setup-profile-path").read_text()) == preserved
+    record = json.loads((installed / "install-source.json").read_text())
+    assert record["deploymentProfilePath"] == PROFILE.CUSTOM_PROFILE
+    _, selected = PROFILE.resolve(installed, {})
+    assert selected["ATI_INSTALL_CHANNEL"] == "custom"
+    assert selected["ATI_LOCAL_TOOLS_IMAGE"] == data["images"]["ati-local-tools"]["reference"]
+    # A new standalone process has no explicit profile env and a different cwd.
+    standalone = {key: value for key, value in env.items() if not key.startswith("ATI_")}
+    result = subprocess.run(["bash", str(installed / "scripts/install_local_tools.sh"), "install"], env=standalone, cwd=tmp_path, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert log.read_text().splitlines()[-1] == "pull " + selected["ATI_LOCAL_TOOLS_IMAGE"]
