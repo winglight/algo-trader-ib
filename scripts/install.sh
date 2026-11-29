@@ -468,7 +468,7 @@ resume_runtime_after_failed_update() {
 }
 
 select_installer_source() {
-  local channel="${ATI_INSTALL_CHANNEL:-release}" record='' saved='' ref checksum
+  local channel="${ATI_INSTALL_CHANNEL:-release}" record='' saved='' selection='' saved_profile='' ref checksum
   case "$channel" in release|development|custom) ;; *) echo 'Invalid ATI_INSTALL_CHANNEL.' >&2; return 2 ;; esac
   ref="$PINNED_INSTALLER_COMMIT"; checksum="$PINNED_INSTALLER_ARCHIVE_SHA256"
   # Only a locally invoked installed bootstrap reuses its saved selection.
@@ -476,18 +476,35 @@ select_installer_source() {
   if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
     record="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/install-source.json"
   fi
-  if [ -n "$record" ] && [ -f "$record" ] && [ -z "${ATI_INSTALLER_REF:-}" ] && [ -z "${ATI_PUBLIC_ARCHIVE_URL:-}" ] && [ "$channel" = release ]; then
+  if [ -n "$record" ] && [ -f "$record" ] && [ -z "${ATI_INSTALLER_REF:-}" ] && [ -z "${ATI_PUBLIC_ARCHIVE_URL:-}" ] && [ "$channel" != development ]; then
     command -v python3 >/dev/null 2>&1 || { echo 'Python 3 is required to read the installed deployment selection.' >&2; return 2; }
     saved="$(python3 - "$record" <<'PYSOURCE'
-import json,re,sys
+import json,os,re,sys
+from pathlib import Path
 value=json.load(open(sys.argv[1]))
 ref=value.get('installerCommit',''); checksum=value.get('installerArchiveSha256','')
 if not re.fullmatch('[0-9a-f]{40}',ref) or not re.fullmatch('[0-9a-f]{64}',checksum):
     raise SystemExit('Invalid saved installer selection; use the current remote bootstrap or an explicit custom source.')
 print(ref+' '+checksum)
+if (value.get('deploymentProfilePath') == 'releases/selected-custom-profile.json'
+        and not os.environ.get('ATI_DEPLOYMENT_PROFILE')
+        and os.environ.get('ATI_INSTALL_CHANNEL') != 'release'):
+    profile=Path(sys.argv[1]).resolve().parent / 'releases/selected-custom-profile.json'
+    digest=value.get('deploymentProfileSha256','')
+    if not re.fullmatch('[0-9a-f]{64}',digest) or any(c in str(profile) for c in '\n\r'):
+        raise SystemExit('Invalid saved custom profile selection.')
+    print(str(profile))
+    print(digest)
 PYSOURCE
 )" || return $?
-    ref="${saved%% *}"; checksum="${saved#* }"
+    selection="${saved%%$'\n'*}"
+    ref="${selection%% *}"; checksum="${selection#* }"
+    if [[ "$saved" == *$'\n'* ]]; then
+      saved_profile="${saved#*$'\n'}"
+      export ATI_DEPLOYMENT_PROFILE="${saved_profile%%$'\n'*}"
+      export ATI_DEPLOYMENT_PROFILE_SHA256="${saved_profile#*$'\n'}"
+      channel=custom; export ATI_INSTALL_CHANNEL=custom
+    fi
   fi
   if [ "$channel" = development ]; then
     ARCHIVE_URL="https://github.com/winglight/algo-trader-ib/archive/refs/heads/main.zip"

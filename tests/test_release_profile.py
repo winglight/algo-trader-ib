@@ -1,5 +1,6 @@
 from pathlib import Path
 import importlib.util
+import hashlib
 import json
 import os
 import shutil
@@ -204,7 +205,7 @@ test -f "$ATI_DEPLOYMENT_PROFILE"
 printf '%s' "$ATI_DEPLOYMENT_PROFILE" > setup-profile-path
 '''
     with zipfile.ZipFile(archive, "w") as bundle:
-        for name in ["scripts/release_profile.py", "scripts/release_profile.sh", "scripts/installer_python.sh", "scripts/install_local_tools.sh", PROFILE.DEFAULT_PROFILE]:
+        for name in ["scripts/install.sh", "scripts/release_profile.py", "scripts/release_profile.sh", "scripts/installer_python.sh", "scripts/install_local_tools.sh", PROFILE.DEFAULT_PROFILE]:
             bundle.writestr("algo-trader-ib-candidate/" + name, (ROOT / name).read_bytes())
         bundle.writestr("algo-trader-ib-candidate/setup_and_run.sh", setup)
     commands = tmp_path / "bin"
@@ -217,6 +218,7 @@ printf '%s' "$ATI_DEPLOYMENT_PROFILE" > setup-profile-path
     docker.chmod(0o755)
     log = tmp_path / "calls"
     env = {**os.environ, "PATH": str(commands) + os.pathsep + os.environ["PATH"], "ATI_INSTALL_DIR": str(installed), "ATI_PUBLIC_ARCHIVE_URL": "https://fixture.invalid/installer.zip", "ATI_ALLOW_UPDATE": "1", "ARCHIVE_FIXTURE": str(archive), "CALLS": str(log), "ATI_DEPLOYMENT_PROFILE": str(requested) if inside_old_installation else requested.name}
+    env.update(ATI_INSTALLER_REF="1" * 40, ATI_PUBLIC_ARCHIVE_SHA256=hashlib.sha256(archive.read_bytes()).hexdigest())
     result = subprocess.run(["bash", str(ROOT / "scripts/install.sh"), "--update", "--non-interactive"], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stdout + result.stderr
     preserved = installed / PROFILE.CUSTOM_PROFILE
@@ -226,6 +228,16 @@ printf '%s' "$ATI_DEPLOYMENT_PROFILE" > setup-profile-path
     assert record["deploymentProfilePath"] == PROFILE.CUSTOM_PROFILE
     _, selected = PROFILE.resolve(installed, {})
     assert selected["ATI_INSTALL_CHANNEL"] == "custom"
+    assert selected["ATI_LOCAL_TOOLS_IMAGE"] == data["images"]["ati-local-tools"]["reference"]
+    # The installed payload's local update has no explicit profile/source env.
+    # It must carry the saved profile into its next candidate before replacement.
+    local_update = {key: value for key, value in env.items() if not key.startswith("ATI_")}
+    local_update.update(ATI_INSTALL_DIR=str(installed), ATI_ALLOW_UPDATE="1")
+    result = subprocess.run(["bash", str(installed / "scripts/install.sh"), "--update", "--non-interactive"], env=local_update, cwd=tmp_path, capture_output=True, text=True, timeout=15)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert preserved.read_bytes() == original
+    assert json.loads((installed / "install-source.json").read_text())["deploymentProfilePath"] == PROFILE.CUSTOM_PROFILE
+    _, selected = PROFILE.resolve(installed, {})
     assert selected["ATI_LOCAL_TOOLS_IMAGE"] == data["images"]["ati-local-tools"]["reference"]
     # A new standalone process has no explicit profile env and a different cwd.
     standalone = {key: value for key, value in env.items() if not key.startswith("ATI_")}
