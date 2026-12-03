@@ -5,6 +5,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 
 def fixture(tmp_path):
@@ -66,6 +68,10 @@ def test_public_image_contexts_exclude_cloud():
         assert 'backend' not in text and 'strategy_studio' not in text
     assert 'ati_shared_sdk' in (ROOT/'Dockerfile.local-tools').read_text()
     assert 'ati_worker_orchestrator' in (ROOT/'Dockerfile.trading-connector').read_text()
+
+def test_connector_tmpfs_options_are_one_mount():
+    compose = yaml.safe_load((ROOT / 'docker-compose.trading-connector.yml').read_text())
+    assert compose['services']['trading-connector']['tmpfs'] == ['/tmp:size=128m,mode=1777']
 
 def test_connector_status_uses_saved_config_without_evaluating_shell(tmp_path):
     root,log,env=fixture(tmp_path);sentinel=tmp_path/'should-not-exist'
