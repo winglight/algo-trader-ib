@@ -42,7 +42,10 @@ services:
       - stack
 
   ib-gateway:
-    image: ${ATI_IB_GATEWAY_IMAGE:-ghcr.io/gnzsnz/ib-gateway:latest}
+    # The previously qualified 10.42.1a is the installer baseline. Paper
+    # testing on 10.53.1a returned IB error 10360 for floatSharesBelow.
+    # Use the explicit override to qualify other versions independently.
+    image: ${ATI_IB_GATEWAY_IMAGE:-ghcr.io/gnzsnz/ib-gateway:10.42.1a}
     profiles:
       - ib
     container_name: ${ATI_IB_GATEWAY_CONTAINER_NAME:-ib-gateway}
