@@ -13,7 +13,7 @@ Studio 选择本地回测设备后，从该设备上 `ATI_MARKET_DATA_DIR` 中�
 凭据仅在你本地环境配置，不写到网页、命令行参数、公开文件、截图或任务卡；公共 shell 只转发文档明确的提供商环境变量。权限错误不通过 sudo/chmod 全盘解决。
 
 ## 三种方式
-* IB：用户已登录的 TWS/IB Gateway，开通历史行情权限。脚本不收账户密码或 API key。指定 `--ib-host`、`--ib-port`、独立 `--ib-client-id`；`--ib-contracts /path/contracts.json` 给每个 symbol 明确的 `{ "conId": 123, "exchange": "SMART" }`（123只是格式示例，不是推荐合约）。设置 ATI_IB_CONTRACTS_FILE 指向该无秘密本地文件，公共 shell 会将其只读挂入容器。脚本仅调用 API 握手、合约确认/历史行情，不调用订单/账户方法。建议在 Gateway 启用 API 只读设置；连接握手本身不等于具备只读权限强制保护。支持1m/5m/15m/1h；不猜 IB 日线日期的时区/交易日映射，不拼接不同到期期货为连续合约。权限、限速、过期期货历史限制仍有效。
+* IB：历史行情使用已安装的 Broker Runner 和其当前启用的 IBKR 连接。可通过 `--ib-runner-url` 或 `ATI_IBKR_RESEARCH_RUNNER_URL` 指定内部 Runner 地址。启动脚本默认在安装生成的 Compose 网络中访问 `broker-runner-service:8115`。使用 `--ib-contracts /path/contracts.json` 按代码提供合约的 `conId` 和 `exchange`，并通过 `ATI_IB_CONTRACTS_FILE` 把这个文件只读挂载到容器。下载器调用 Runner 的合约查询和历史 K 线接口。支持 1m、5m、15m 和 1h，仍受 IBKR 历史行情权限及限速约束。
 * Alpaca：本地配置 APCA_API_KEY_ID、APCA_API_SECRET_KEY；仅美股/ETF，raw 未调整，`--feed iex|sip` 按实际权限。支持1m/5m/15m/1h/1d。完整翻页；不把期货当股票，不自动购买订阅。
 * Databento：本地 DATABENTO_API_KEY；明确 `--dataset` 与真实 raw instrument symbol。支持1m/1h/1d，不自动合成连续期货。`--execute --max-cost 5` 会先获得全部报价，再由终端确认或明确 `--confirm-cost`。max-cost 是报价上限而非账单绝对封顶，供应商按实际交付字节计费。拒绝/超额不下载，不自动重试收费下载。
 

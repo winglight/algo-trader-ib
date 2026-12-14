@@ -29,8 +29,14 @@ args=(docker run --rm --user "$(id -u):$(id -g)" --read-only --cap-drop ALL
   --volume "$DATA_DIR:/app/data/market-data:rw"
   --env APCA_API_KEY_ID --env APCA_API_SECRET_KEY --env DATABENTO_API_KEY
   --entrypoint python)
+runner_url="${ATI_IBKR_RESEARCH_RUNNER_URL:-}"
+if [[ -z "$runner_url" ]] && docker network inspect "${ATI_NETWORK_NAME:-stack}" > /dev/null 2>&1; then
+  args+=(--network "${ATI_NETWORK_NAME:-stack}")
+  runner_url=http://broker-runner-service:8115
+fi
+args+=(--env "ATI_IBKR_RESEARCH_RUNNER_URL=${runner_url:-http://host.docker.internal:8115}")
 if [[ -t 0 && -t 1 ]]; then args+=(-it); else args+=(-i); fi
-extra=(--ib-host host.docker.internal)
+extra=()
 if [[ -n "${ATI_IB_CONTRACTS_FILE:-}" ]]; then
   [[ -f "$ATI_IB_CONTRACTS_FILE" && -r "$ATI_IB_CONTRACTS_FILE" ]] || { echo 'IB contract file is not readable.' >&2; exit 1; }
   contracts="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$ATI_IB_CONTRACTS_FILE")"
