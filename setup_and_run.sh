@@ -1026,6 +1026,14 @@ env_set_quoted "$ROOT_CANDIDATE" BROKER_RUNNER_ADMIN_TOKEN "$BROKER_ADMIN_TOKEN"
 env_set "$ROOT_CANDIDATE" ALLOW_ANONYMOUS_ACCESS false
 env_set "$ROOT_CANDIDATE" VITE_ALLOW_ANONYMOUS_ACCESS false
 env_set "$ROOT_CANDIDATE" ATI_NETWORK_NAME "${ATI_NETWORK_NAME:-$(read_env_value "$ROOT_CANDIDATE" ATI_NETWORK_NAME)}"
+# The installed services read private files and write data owned by the installer user.
+ATI_RUNTIME_USER="${ATI_RUNTIME_USER:-$(read_env_value "$ROOT_CANDIDATE" ATI_RUNTIME_USER)}"
+if [[ -z "${ATI_RUNTIME_USER:-}" && "$(id -u)" != 0 ]]; then
+  ATI_RUNTIME_USER="$(id -u):$(id -g)"
+fi
+if [[ -n "${ATI_RUNTIME_USER:-}" ]]; then
+  env_set "$ROOT_CANDIDATE" ATI_RUNTIME_USER "$ATI_RUNTIME_USER"
+fi
 env_set "$ROOT_CANDIDATE" ATI_CONTAINER_PREFIX "${ATI_CONTAINER_PREFIX:-$(read_env_value "$ROOT_CANDIDATE" ATI_CONTAINER_PREFIX)}"
 env_set "$ROOT_CANDIDATE" FRONTEND_PORT "${FRONTEND_PORT:-$(read_env_value "$ROOT_CANDIDATE" FRONTEND_PORT)}"
 if [ -z "$APP_URL" ]; then
