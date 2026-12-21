@@ -1360,7 +1360,6 @@ CREATE TABLE IF NOT EXISTS option_emergency_exit (
     PRIMARY KEY (account_key,command_id),
     UNIQUE KEY uq_emergency_active_session (active_session_id),
     KEY idx_emergency_session (account_key,session_id,created_at),
-    CONSTRAINT fk_emergency_writer FOREIGN KEY (session_id) REFERENCES option_writer_lease(session_id),
     CHECK (phase IN ('ACTIVE','CLOSED')),
     CHECK ((phase='ACTIVE' AND active_session_id=session_id) OR (phase='CLOSED' AND active_session_id IS NULL)),
     CHECK (resource_version BETWEEN 1 AND 9007199254740991)
@@ -1413,7 +1412,6 @@ CREATE TABLE IF NOT EXISTS option_order_group (
     UNIQUE KEY uq_option_initial_open_round (open_round_key),
     KEY idx_option_group_round (account_key,round_id),
     CONSTRAINT fk_option_group_account FOREIGN KEY (account_key) REFERENCES option_order_account(account_key),
-    CONSTRAINT fk_option_group_writer FOREIGN KEY (session_id) REFERENCES option_writer_lease(session_id),
     CHECK (action IN ('OPEN','CLOSE','REDUCE_RESIDUAL')),
     CHECK (status IN ('PENDING','SENDING','SUBMISSION_UNKNOWN','ACKNOWLEDGED','PARTIALLY_FILLED','FILLED','CANCEL_PENDING','CANCELED','REJECTED','EXPIRED')),
     CHECK (admission_phase IN ('PENDING','AUTHORIZED','ABORTED')),
@@ -1583,8 +1581,7 @@ CREATE TABLE IF NOT EXISTS option_allocation_reconciliation (
     session_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
     payload JSON NOT NULL,
     created_at DATETIME(6) NOT NULL,
-    KEY idx_allocation_reconciliation_session (account_key,session_id,created_at),
-    CONSTRAINT fk_allocation_reconciliation_writer FOREIGN KEY (session_id) REFERENCES option_writer_lease(session_id)
+    KEY idx_allocation_reconciliation_session (account_key,session_id,created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS option_lifecycle_allocation (
     account_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
