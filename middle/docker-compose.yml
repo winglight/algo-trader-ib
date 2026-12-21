@@ -54,10 +54,10 @@ services:
       - TZ=${TZ:-UTC}
       - TWS_USERID=${TWS_USERID}
       - TWS_PASSWORD=${TWS_PASSWORD}
-      - TRADING_MODE=paper
+      - TRADING_MODE=${ATI_IB_TRADING_MODE:-paper}
       - TWS_SETTINGS_PATH=/home/ibgateway/tws_settings
       - READ_ONLY_API=no
-      - API_PORT=4004
+      - API_PORT=${ATI_IB_API_PORT:-4004}
       - VNC_SERVER_PASSWORD=${VNC_SERVER_PASSWORD}
       - TWOFA_TIMEOUT_ACTION=restart
       - RELOGIN_AFTER_TWOFA_TIMEOUT=yes

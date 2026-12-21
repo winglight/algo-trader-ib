@@ -19,13 +19,9 @@ Trading runs locally in Docker. Choose Trading and Sim, then sign in with the lo
 
 ![ATI Local Runtime](images/screenshot_en.png)
 
-## License
+## Membership and delivery
 
-ATI-owned code in this installer repository is available under the [ATI Source Available License 1.0](LICENSE), with a [Chinese explanation](LICENSE.zh-CN.md). Personal learning, modification, research and trading with your own funds in your own accounts are free, including profits from that trading. Institutional production use, operating accounts or services for others, white-label products, commercial embedding and commercial redistribution require separate written authorization.
-
-This is **source-available with commercial-use restrictions**, not an OSI-approved open source license. The license permits noncommercial sharing under its stated conditions. Separately licensed components, including the Apache-licensed broker adapters, and previously licensed versions retain their own terms. Your independently created strategies and data remain yours.
-
-This repository's license does not automatically license the images or other components it installs. Consult each component's accompanying license and the release scope. Studio subscriptions, credits, paid modules and updates have separate terms. Contact [official support](https://ati.broyustudio.com/support) for commercial authorization.
+[Choose an ATI plan](https://ati.broyustudio.com/pricing) and activate a trial or subscription in your ATI account. Local trading uses the broker and data services you configure.
 
 ## Features
 
@@ -176,7 +172,7 @@ package manager. Non-root users need `sudo` for this step.
 
 `projectx_topstep` is built into the official Broker Runner image and is selectable only in two public modes. `dry_run` keeps orders, fills, positions, and account state local and uses local market data. `read_only` authenticates to the configured ProjectX/Topstep provider to observe the selected account, positions, orders, trades, and MNQ market data, but exposes no provider order mutations. The public installer always writes `LIVE=false`, `PROVIDER_API_ACTIVATION_ENABLED=false`, `LOCAL_PERSONAL_DEVICE_ATTESTED=false`, and `REMOTE_EXECUTION=false`; it rejects `provider_api` mode. Selecting this profile therefore does not authorize, submit, cancel, modify, or close provider orders.
 
-IBKR remains a deployment-managed singleton: the web UI cannot add a second IB account or rewrite Gateway credentials. To replace the configured IBKR Paper account, stop strategy activity and run `./scripts/reconfigure_ib_account.sh` from this directory on the host. The script acquires the trading gate, verifies that strategies/orders/positions are clear, backs up both env files and the secret-free Profile projection, rebuilds the single Gateway and dependent services, verifies the expected account plus its first fund snapshot, and rebinds the deployment Profile. On failure it restores the old configuration; if the old account cannot be reverified, it deliberately leaves the trading gate in place for manual recovery.
+IBKR remains a deployment-managed singleton: the web UI cannot add a second IB account or rewrite Gateway credentials. Use `./scripts/reconfigure_ib_account.sh --live` on the installation host to configure a live IBKR connection, or `--paper` to switch to paper. The script acquires the trading gate, verifies that strategies/orders/positions are clear, backs up both env files and the secret-free Profile projection, rebuilds the single Gateway and dependent services, verifies the expected account plus its first fund snapshot, and rebinds the deployment Profile. On failure it restores the old configuration; if the old account cannot be reverified, it deliberately leaves the trading gate in place for manual recovery.
 
 After `ibkr_paper` or `alpaca_paper` is selected, the installer downloads, verifies, and installs that plugin into the persistent `data/broker-plugins/` directory. It neither modifies the official image nor builds a business-service image on the user's machine. `ibkr_paper` also starts the `ib-gateway` profile from `middle/docker-compose.yml`.
 
@@ -191,11 +187,7 @@ The installer also creates `data/connector/` as the nested Docker bind-mount
 target before starting application containers. Connector files remain in
 `ATI_ENVIRONMENT_DIR/trading` and are mounted read-only at `/app/data/connector`.
 
-The public source code, capability boundaries, and development documentation for
-`ibkr_paper`, `alpaca_paper`, and `ccxt_crypto` are available in the
-[Broker adapters repository](https://github.com/winglight/algo-trader-broker-adapters).
-ProjectX is a built-in controlled profile in the
-[ATI Local Runtime source repository](https://github.com/winglight/algo-trader), not a separately installed adapter package.
+See the [broker access guide](https://ati.broyustudio.com/local-runtime) for supported connections and order limits.
 
 Choose the initial Adapter profile during installation. The standalone distribution leaves Web-based profile switching and automated IB Gateway recovery to deployments with separately managed operations.
 
@@ -335,10 +327,9 @@ agree that:
 1. You have legal capacity to accept these terms and, if acting for an
    organization, authority to bind that organization.
 2. You will use the project only for lawful purposes and with accounts and data
-   you are authorized to access. The currently published broker adapters are
-   Paper/simulation only; you must not use them for live trading or bypass
-   subscriptions, licensing, risk confirmations, security controls, or other
-   usage restrictions.
+   you are authorized to access. Use live trading only with a supported
+   connection and the account you select. Follow broker requirements,
+   subscriptions, licensing, risk confirmations, and security controls.
 3. You are responsible for securing accounts, API keys, passwords, and the local
    environment, and for all results caused by your configurations, strategies,
    orders, and operations.

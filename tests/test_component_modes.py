@@ -91,8 +91,8 @@ def test_download_launcher_does_not_mount_identity_or_start_services(tmp_path):
     root=tmp_path/'runtime';shutil.copytree(ROOT,root,ignore=shutil.ignore_patterns('.git','*.env','__pycache__','.pytest_cache','data','logs'));data=root/'data/market-data';data.mkdir(parents=True)
     (root/'.local-tools.env').write_text(f"ATI_MARKET_DATA_DIR='{data}'\n")
     commands=tmp_path/'bin';commands.mkdir();log=tmp_path/'calls';docker=commands/'docker'
-    docker.write_text('#!/bin/bash\nprintf "%s\\n" "$*" >> "$CALLS"\ncase "$*" in *"config --images") echo ghcr.io/winglight/algo-trader/ati-local-tools:fixture ;; esac\n');docker.chmod(0o755)
-    result=subprocess.run(['bash',str(root/'scripts/download_market_data.sh'),'--provider','alpaca','--symbols','SPY','--timeframes','1m'],capture_output=True,text=True,env={**os.environ,'PATH':str(commands)+os.pathsep+os.environ['PATH'],'CALLS':str(log),'APCA_API_KEY_ID':'fixture-secret-never-log'},timeout=15)
+    docker.write_text('#!/bin/bash\nprintf "%s\\n" "$*" >> "$CALLS"\ncase "$*" in "network inspect "*) exit 1 ;; *"config --images") echo ghcr.io/winglight/algo-trader/ati-local-tools:fixture ;; esac\n');docker.chmod(0o755)
+    result=subprocess.run(['bash',str(root/'scripts/download_market_data.sh'),'--provider','alpaca','--symbols','SPY','--timeframes','1m'],capture_output=True,text=True,env={**os.environ,'PATH':str(commands)+os.pathsep+os.environ['PATH'],'CALLS':str(log),'APCA_API_KEY_ID':'fixture-secret-never-log','ATI_IBKR_RESEARCH_RUNNER_URL':''},timeout=15)
     assert result.returncode==0,result.stderr
     calls=log.read_text(); assert 'run --rm --user' in calls and '--cap-drop ALL' in calls
     assert '--env APCA_API_KEY_ID' in calls and 'fixture-secret-never-log' not in calls
@@ -100,7 +100,7 @@ def test_download_launcher_does_not_mount_identity_or_start_services(tmp_path):
     assert 'ati_shared_sdk.common.market_data.local_download' in calls
     assert 'runtime-grant' not in calls and '/var/lib/ati-environment' not in calls
     assert ' up ' not in calls and ' restart ' not in calls and '--execute' not in calls
-    assert '--ib-host host.docker.internal' in calls
+    assert '--env ATI_IBKR_RESEARCH_RUNNER_URL=http://host.docker.internal:8115' in calls
 
 
 @pytest.mark.parametrize('mode,existing,connected',[('auto',False,False),('auto',True,True),('0',True,False),('1',False,True)])

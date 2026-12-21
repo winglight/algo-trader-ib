@@ -17,7 +17,7 @@ SPEC.loader.exec_module(PROFILE)
 
 def checkout(tmp_path):
     root = tmp_path / "runtime"
-    shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", "data", "logs"))
+    shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns(".git", "*.env", "__pycache__", ".pytest_cache", "data", "logs"))
     return root
 
 

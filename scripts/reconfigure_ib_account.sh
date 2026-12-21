@@ -2,7 +2,7 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT_ENV="${ATI_ROOT_ENV_PATH:-${ROOT_DIR}/.env}"
 MIDDLE_DIR="${ATI_MIDDLE_DIR:-${ROOT_DIR}/middle}"
 MIDDLE_ENV="${ATI_MIDDLE_ENV_PATH:-${MIDDLE_DIR}/.env}"
@@ -12,7 +12,7 @@ DRY_RUN=0
 MODE=""
 
 usage() {
-  echo "Usage: scripts/maintenance/reconfigure_ib_account.sh [--paper|--live] [--dry-run]" >&2
+  echo "Usage: scripts/reconfigure_ib_account.sh [--paper|--live] [--dry-run]" >&2
 }
 
 while (($#)); do
@@ -172,23 +172,30 @@ atomic_env_set "$MIDDLE_ENV" TWS_USERID "$IB_USERNAME"
 atomic_env_set "$MIDDLE_ENV" TWS_PASSWORD "$IB_PASSWORD"
 atomic_env_set "$MIDDLE_ENV" VNC_SERVER_PASSWORD "$IB_VNC_PASSWORD"
 atomic_env_set "$ROOT_ENV" BROKER_RUNNER_IB_ACCOUNT "$EXPECTED_ACCOUNT"
-atomic_env_set "$ROOT_ENV" BROKER_RUNNER_IB_GATEWAY_PORT "$([ "$MODE" = paper ] && echo 4004 || echo 4003)"
+if [ "$MODE" = paper ]; then PORT=4004; else PORT=4003; fi
+atomic_env_set "$MIDDLE_ENV" ATI_IB_TRADING_MODE "$MODE"
+atomic_env_set "$MIDDLE_ENV" ATI_IB_API_PORT "$PORT"
+atomic_env_set "$ROOT_ENV" BROKER_RUNNER_IB_ENVIRONMENT "$MODE"
+atomic_env_set "$ROOT_ENV" BROKER_RUNNER_IB_GATEWAY_PORT "$PORT"
 
 compose_middle --profile ib up -d --force-recreate --wait ib-gateway
 redis_command SET broker_runner:active_adapter_id ibkr_paper >/dev/null
 compose_root up -d --force-recreate --wait broker-runner-service
 
-compose_root exec -T backend python - "$EXPECTED_ACCOUNT" <<'PY'
+compose_root exec -T backend python - "$EXPECTED_ACCOUNT" "$MODE" <<'PY'
 import json
 import sys
 import urllib.request
 from dotenv import dotenv_values
 
-expected = sys.argv[1]
+expected, mode = sys.argv[1:]
+with urllib.request.urlopen("http://broker-runner-service:8115/broker/manifest", timeout=15) as response:
+    if str(json.load(response).get("environment") or "").lower() != mode:
+        raise SystemExit("Broker Runner did not connect in the requested mode")
 with urllib.request.urlopen("http://broker-runner-service:8115/broker/account/summary", timeout=30) as response:
     rows = json.load(response)
 accounts = {str(item.get("account") or "") for item in rows if item.get("account")}
-if expected not in accounts:
+if accounts != {expected}:
     raise SystemExit("IB Gateway connected to an account other than the expected account")
 request = urllib.request.Request(
     "http://broker-runner-service:8115/broker/admin/bootstrap/import",
