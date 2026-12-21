@@ -17,13 +17,9 @@ ATI Local Runtime 是 ATI交易系统 的本地运行版。它把交易工作台
 
 ![ATI Local Runtime](images/screenshot.png)
 
-## 许可证
+## 会员与交付
 
-本安装器仓库中明确适用本许可的 ATI 自有代码采用 [ATI Source Available License 1.0](LICENSE)，另有[中文说明](LICENSE.zh-CN.md)。个人学习、修改、研究，以及使用本人资金和账户交易免费，包括本人交易所得利润。机构生产使用、为他人运行账户或服务、白标、商业嵌入和商业再分发需要另行书面授权。
-
-这是附带商用限制的**源码开放（source-available）**许可，不是 OSI 批准的开源许可证。许可证允许遵守其条件的非商业分享。另行许可的组件（包括采用 Apache 许可的 broker adapters）及已授权历史版本继续遵循各自条款。用户独立创建的策略和数据仍归用户。
-
-本仓库许可证不会自动覆盖安装器下载的镜像或其他组件；请查阅各组件随附的许可和版本范围。Studio 订阅、credits、付费模块与更新分别适用其条款。商业授权请联系[官方支持](https://ati.broyustudio.com/support)。
+[查看 ATI 会员方案](https://ati.broyustudio.com/pricing)，在 ATI 账号中启用试用或订阅。本机交易使用你配置的券商及行情服务。
 
 ## 功能概览
 
@@ -157,9 +153,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/winglight/algo-trader-ib
 启动应用容器前还会预建 `data/connector/` 作为 Docker 嵌套挂载目标；connector
 文件仍保存在 `ATI_ENVIRONMENT_DIR/trading`，只读挂载到 `/app/data/connector`。
 
-`ibkr_paper`、`alpaca_paper` 与 `ccxt_crypto` 的公开源代码、能力边界和开发说明见
-[Broker adapters 仓库](https://github.com/winglight/algo-trader-broker-adapters)。
-ProjectX 是 [ATI Local Runtime 主源码仓库](https://github.com/winglight/algo-trader)中的内置受控 profile，不是需要从 adapter 仓库另行安装的独立 package。
+已安装 IBKR 适配器的用户可在本机运行 `./scripts/reconfigure_ib_account.sh --live` 配置实盘连接，或用 `--paper` 切回模拟盘。切换期间系统暂停接收订单，检查策略、挂单与持仓状态，并验证所选模式、账户和首个资金快照。可在[券商接入指南](https://ati.broyustudio.com/local-runtime)查看各连接的适用范围。
 
 安装时选择初始 Adapter profile。独立发行版通过安装器配置 profile，页面热切换和 IB Gateway 自动恢复需要单独的运维能力。
 
@@ -276,10 +270,10 @@ installer 更新时会沿用当前 Redis 容器实际挂载的卷；不要执行
 下载、安装、配置、访问或使用本项目，即表示您同意以下条款：
 
 1. 您具有接受本协议的法定资格；如代表组织使用，您已获得该组织的有效授权。
-2. 您仅可将本项目用于合法用途以及您有权访问的账户和数据。当前公开券商 adapters 仅限 Paper/模拟环境；不得将其用于实盘交易，也不得绕过订阅、授权、风险确认、安全控制或其他使用限制。
+2. 您仅可将本项目用于合法用途以及您有权访问的账户和数据。实盘交易限受支持的券商连接和你选择的账户，并须遵守券商要求、订阅、授权、风控确认与安全控制。
 3. 您负责保护账户、API key、密码及本地环境安全，并对由您的配置、策略、订单和操作产生的结果承担全部责任。
 4. 您须遵守适用法律法规以及 Interactive Brokers、Alpaca 和其他第三方服务各自的协议、费用、行情许可和使用政策；第三方服务的可用性和行为不受本项目控制。
-5. 本仓库 ATI 自有代码的复制、修改和分发受 [ATI Source Available License 1.0](LICENSE) 约束；另行许可的组件保留各自条款。云端服务、会员功能、镜像或其他产品能力可能适用其页面另行公布的产品和订阅条款。
+5. 软件各组件适用随附许可。会员服务和镜像适用相应产品与订阅条款。
 6. 如果您不同意上述条款，请勿下载、安装、访问或使用本项目，并停止运行已部署的服务。
 
 
