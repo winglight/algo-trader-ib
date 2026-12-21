@@ -36,12 +36,11 @@ if [[ -z "$runner_url" ]] && docker network inspect "${ATI_NETWORK_NAME:-stack}"
 fi
 args+=(--env "ATI_IBKR_RESEARCH_RUNNER_URL=${runner_url:-http://host.docker.internal:8115}")
 if [[ -t 0 && -t 1 ]]; then args+=(-it); else args+=(-i); fi
-extra=()
 if [[ -n "${ATI_IB_CONTRACTS_FILE:-}" ]]; then
   [[ -f "$ATI_IB_CONTRACTS_FILE" && -r "$ATI_IB_CONTRACTS_FILE" ]] || { echo 'IB contract file is not readable.' >&2; exit 1; }
   contracts="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve())' "$ATI_IB_CONTRACTS_FILE")"
   args+=(--volume "$contracts:/run/ati-ib-contracts.json:ro")
-  extra+=(--ib-contracts /run/ati-ib-contracts.json)
+  set -- --ib-contracts /run/ati-ib-contracts.json "$@"
 fi
 exec "${args[@]}" "$IMAGE" -m ati_shared_sdk.common.market_data.local_download \
-  --output-dir /app/data/market-data "${extra[@]}" "$@"
+  --output-dir /app/data/market-data "$@"
