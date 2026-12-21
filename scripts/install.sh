@@ -4,8 +4,8 @@ IFS=$'\n\t'
 
 # Filled by a subsequent commit after this implementation commit exists. The
 # pinned payload records its own selected ref when downloaded; no self-SHA pin.
-PINNED_INSTALLER_COMMIT="d662a0fedcee5c3f842364fa8e10765eedd232a1"
-PINNED_INSTALLER_ARCHIVE_SHA256="c04204b976462e7459736ba8e1df180528590dc24e8d653a1f6a67e81b0621c0"
+PINNED_INSTALLER_COMMIT="8801cafab21248384096f2d1c33c6e234b8f0ab6"
+PINNED_INSTALLER_ARCHIVE_SHA256="95364108f7c89989a0783739cbfd29301ee37fcdf80aceb7895730a5a32bca2f"
 ARCHIVE_URL=""
 EXPECTED_ARCHIVE_SHA256=""
 SELECTED_INSTALLER_COMMIT=""
