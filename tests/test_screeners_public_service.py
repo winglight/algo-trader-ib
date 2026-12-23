@@ -95,11 +95,11 @@ class ScreenersPublicServiceTests(unittest.TestCase):
         self.assertIn('local tries=60', content)
         self.assertIn('capabilities.get("supports_screener") is True', content)
 
-    def test_ib_gateway_defaults_to_scanner_filter_qualified_version(self) -> None:
+    def test_ib_gateway_defaults_to_protobuf_compatible_version(self) -> None:
         compose = (ROOT / "middle/docker-compose.yml").read_text(encoding="utf-8")
 
         self.assertIn(
-            "${ATI_IB_GATEWAY_IMAGE:-ghcr.io/gnzsnz/ib-gateway:10.42.1a}",
+            "${ATI_IB_GATEWAY_IMAGE:-ghcr.io/gnzsnz/ib-gateway:10.53.1a}",
             compose,
         )
         self.assertNotIn("image: ghcr.io/gnzsnz/ib-gateway:stable", compose)
