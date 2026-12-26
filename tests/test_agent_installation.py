@@ -1,4 +1,5 @@
 """Only synthetic bindings/model commands are used by host-side regression tests."""
+import hashlib
 import json
 import asyncio
 import os
@@ -314,6 +315,8 @@ def test_agent_only_bootstrap_update_preserves_other_components_without_docker(t
     data=installed/'data';data.mkdir();(data/'keep').write_text('fixture-data')
     archive=tmp_path/'fixture.zip'
     with zipfile.ZipFile(archive,'w') as package:
+        for path in [ROOT/'scripts/release_profile.py',ROOT/'scripts/installer_python.sh',*ROOT.glob('releases/*-deployment.json')]:
+            package.write(path,'algo-trader-ib-fixture/'+path.relative_to(ROOT).as_posix())
         package.writestr('algo-trader-ib-fixture/setup_and_run.sh','#!/bin/sh\nprintf "%s\\n" "$*" > "$ARGS_FILE"\n')
     commands=tmp_path/'bin';commands.mkdir();calls=tmp_path/'docker-calls';args=tmp_path/'args'
     curl=commands/'curl';curl.write_text('#!'+sys.executable+'\nimport os,shutil,sys\nshutil.copyfile(os.environ["FIXTURE_ZIP"],sys.argv[sys.argv.index("-o")+1])\n');curl.chmod(0o755)
@@ -321,7 +324,8 @@ def test_agent_only_bootstrap_update_preserves_other_components_without_docker(t
     flags=[] if interactive else ['--update','--components','agent','--non-interactive']
     result=subprocess.run(['bash',str(ROOT/'scripts/install.sh'),*flags],input='\n3\ny\n' if interactive else None,
         text=True,capture_output=True,timeout=20,env={**os.environ,'PATH':str(commands)+os.pathsep+os.environ['PATH'],
-        'ATI_INSTALL_DIR':str(installed),'ATI_ALLOW_UPDATE':'1','FIXTURE_ZIP':str(archive),'DOCKER_CALLS':str(calls),'ARGS_FILE':str(args)})
+        'ATI_INSTALL_DIR':str(installed),'ATI_ALLOW_UPDATE':'1','FIXTURE_ZIP':str(archive),
+        'ATI_PUBLIC_ARCHIVE_SHA256':hashlib.sha256(archive.read_bytes()).hexdigest(),'DOCKER_CALLS':str(calls),'ARGS_FILE':str(args)})
     assert result.returncode==0,result.stdout+result.stderr
     assert not calls.exists()
     assert '--components agent' in args.read_text()
