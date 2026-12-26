@@ -1844,6 +1844,14 @@ ALTER TABLE option_account_lifecycle MODIFY COLUMN effective_at DATETIME(6) NULL
 
 -- ATI_OPTIONS_V9_EXPOSURE_BEGIN
 -- R01: all coordinated account order writers share these Risk-owned tables.
+CREATE TABLE IF NOT EXISTS option_local_global_risk (
+    singleton TINYINT UNSIGNED PRIMARY KEY CHECK (singleton=1),
+    revision BIGINT UNSIGNED NOT NULL,
+    payload LONGTEXT NOT NULL,
+    payload_hash CHAR(64) NOT NULL,
+    updated_by VARCHAR(191) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 CREATE TABLE IF NOT EXISTS account_exposure_budget (
     account_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
     broker VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
